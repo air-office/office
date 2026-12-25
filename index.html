@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; frame-src https://embed.diagrams.net;">
+  <meta name="referrer" content="no-referrer">
+  <title>Office Suite — Local Workspace</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./assets/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Office Suite <span>Pages edition</span></div>
+    <div class="top-actions">
+      <a class="button secondary small" href="./about.html">About</a>
+      <button class="button secondary" id="reconnectFolder" type="button" hidden>Reconnect folder</button>
+      <button class="button" id="openFolder" type="button">Open folder</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="workspace-heading">
+        <div class="eyebrow">WORKSPACE</div>
+        <div id="workspaceName" class="workspace-name">No folder selected</div>
+      </div>
+      <button class="button create" id="createDocument" type="button" disabled>+ New document</button>
+      <div class="eyebrow documents-heading">DOCUMENTS</div>
+      <nav id="documents" class="documents" aria-label="Workspace documents">
+        <p class="empty-list">Open a folder to see its Markdown documents.</p>
+      </nav>
+      <div class="eyebrow diagrams-heading">DIAGRAMS</div>
+      <nav id="diagrams" class="diagrams" aria-label="Workspace diagrams">
+        <p class="empty-list">No diagrams in this folder yet.</p>
+      </nav>
+      <p id="supportMessage" class="support-message">Choose a local folder to begin. Your files stay on your device.</p>
+    </aside>
+    <main class="main">
+      <div class="document-bar">
+        <div>
+          <div id="documentTitle" class="document-title">No document selected</div>
+          <div id="saveStatus" class="save-status" role="status" aria-live="polite">Ready</div>
+        </div>
+        <div class="document-actions">
+          <button class="button secondary small" id="previewToggle" type="button" disabled>Preview</button>
+          <button class="button secondary small" id="printDocument" type="button">Print</button>
+          <button class="button danger small" id="deleteDocument" type="button">Delete</button>
+        </div>
+      </div>
+      <div id="toolbar" class="toolbar" hidden aria-label="Document formatting">
+        <div class="tool-group">
+          <button id="undo" type="button" title="Undo" aria-label="Undo">↶</button>
+          <button id="redo" type="button" title="Redo" aria-label="Redo">↷</button>
+        </div>
+        <div class="tool-group">
+          <button id="bold" type="button" title="Bold"><strong>B</strong></button>
+          <button id="italic" type="button" title="Italic"><em>I</em></button>
+          <button id="strike" type="button" title="Strikethrough"><s>S</s></button>
+          <button id="inlineCode" type="button" title="Inline code">&lt;/&gt;</button>
+        </div>
+        <div class="tool-group">
+          <button id="paragraph" type="button" title="Paragraph">P</button>
+          <button id="heading1" type="button" title="Heading 1">H1</button>
+          <button id="heading2" type="button" title="Heading 2">H2</button>
+          <button id="heading3" type="button" title="Heading 3">H3</button>
+        </div>
+        <div class="tool-group">
+          <button id="bulletList" type="button" title="Bulleted list">• List</button>
+          <button id="orderedList" type="button" title="Numbered list">1. List</button>
+          <button id="taskList" type="button" title="Checklist">☑ List</button>
+          <button id="blockquote" type="button" title="Quote">Quote</button>
+        </div>
+        <div class="tool-group">
+          <button id="codeBlock" type="button" title="Code block">Code</button>
+          <button id="horizontalRule" type="button" title="Horizontal rule">—</button>
+        </div>
+        <div class="tool-group">
+          <button id="link" type="button" title="Insert or edit link">Link</button>
+          <button id="image" type="button" title="Insert image from your folder">Image</button>
+          <button id="table" type="button" title="Insert table">Table</button>
+          <button id="diagram" type="button" title="Create and insert a new Draw.io diagram">New diagram</button>
+          <button id="existingDiagram" type="button" title="Insert an existing Draw.io diagram">Existing</button>
+        </div>
+        <div class="tool-group source-tools">
+          <button id="sourceToggle" type="button" title="View or edit Markdown source">Markdown</button>
+        </div>
+      </div>
+      <input id="imageFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+      <section class="work-area">
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon">✎</div>
+          <h1>Your workspace, on your device</h1>
+          <p>Open a local folder to edit Markdown documents. Office Suite does not upload or host your files.</p>
+        </div>
+        <div class="editor-column">
+          <div id="editor" class="editor"></div>
+          <textarea id="markdownSource" class="source-editor" spellcheck="false" aria-label="Markdown source" placeholder="Write Markdown here…" hidden></textarea>
+          <div id="preview" class="preview" hidden></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <dialog id="linkDialog" class="link-dialog" aria-labelledby="linkDialogTitle">
+    <form id="linkForm" method="dialog">
+      <h2 id="linkDialogTitle">Edit hyperlink</h2>
+      <label for="linkText">Display text</label>
+      <input id="linkText" name="linkText" type="text" autocomplete="off" required>
+      <label for="linkUrl">Destination URL</label>
+      <input id="linkUrl" name="linkUrl" type="text" inputmode="url" autocomplete="url" placeholder="https://example.com">
+      <p id="linkError" class="link-error" role="alert" aria-live="polite"></p>
+      <div class="link-dialog-actions">
+        <button id="removeLink" class="button danger small" type="button" hidden>Remove link</button>
+        <span>
+          <button id="cancelLink" class="button secondary small" type="button">Cancel</button>
+          <button class="button small" type="submit">Apply</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+  <div id="diagramModal" class="diagram-modal" hidden role="dialog" aria-modal="true" aria-labelledby="diagramTitle">
+    <div class="diagram-panel">
+      <div class="diagram-header"><strong id="diagramTitle">Diagram</strong><button id="closeDiagram" class="button secondary small" type="button">Close</button></div>
+      <iframe id="diagramFrame" title="Draw.io diagram editor" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+    </div>
+  </div>
+</body>
+</html>

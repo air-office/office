@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "application": "Office Suite Pages",
+  "environment": "production",
+  "sourceRepository": "air-ltd/office-suite",
+  "sourceCommit": "52e7a733c14b7fa03f5b35a4075521c36500370c",
+  "sourceRef": "refs/heads/main",
+  "workflow": "air-ltd/office-suite/.github/workflows/ci.yml@refs/heads/main",
+  "workflowSha": "52e7a733c14b7fa03f5b35a4075521c36500370c",
+  "runId": "51844189933",
+  "runAttempt": "1",
+  "builtAt": "2026-12-25T20:33:54.380Z"
+}
