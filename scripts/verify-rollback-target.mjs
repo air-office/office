@@ -73,13 +73,18 @@ const authRecord = JSON.parse(authDownloaded.bytes.toString('utf8'));
 const verificationRecord = JSON.parse(verificationDownloaded.bytes.toString('utf8'));
 if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
     authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
-    authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved') {
+    authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved' ||
+    !authRecord.approval?.ownerUserId || !authRecord.approval?.auditEvent?.documentId ||
+    !authRecord.approval?.auditEvent?.timestampUtc || !authRecord.approval?.candidateReceiptArtifactId) {
   throw new Error('Prior release-authorisation record does not authorise this exact immutable Pages bundle.');
 }
 if (verificationRecord.recordReleaseId !== verificationReleaseId || verificationRecord.recordTag !== verificationRelease.tag ||
     verificationRecord.verification?.result !== 'success' || verificationRecord.verification?.success !== true ||
     verificationRecord.pagesBundle?.releaseId !== pagesReleaseId ||
+    verificationRecord.pagesBundle?.tag !== pagesRelease.tag_name ||
+    verificationRecord.pagesBundle?.sourceCommit !== authRecord.source?.commit ||
     verificationRecord.authorisationRecord?.releaseId !== authorisationReleaseId ||
+    verificationRecord.authorisationRecord?.tag !== authorisationRelease.tag_name ||
     verificationRecord.authorisationRecord?.assetId !== authAsset[0].id ||
     verificationRecord.authorisationRecord?.assetSha256 !== authDownloaded.sha256 ||
     !verificationRecord.publication?.deployment?.id ||
