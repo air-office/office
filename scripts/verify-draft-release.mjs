@@ -11,7 +11,9 @@ const expected = {
   bundle: { id: Number(process.env.BUNDLE_ASSET_ID), name: 'pages-bundle.zip', sha256: process.env.BUNDLE_SHA256 },
   manifest: { id: Number(process.env.MANIFEST_ASSET_ID), name: 'build-manifest.json', sha256: process.env.MANIFEST_SHA256 },
   bundleAttestation: { id: Number(process.env.BUNDLE_ATTESTATION_ASSET_ID), name: 'bundle-attestation.json', sha256: process.env.BUNDLE_ATTESTATION_SHA256 },
-  manifestAttestation: { id: Number(process.env.MANIFEST_ATTESTATION_ASSET_ID), name: 'manifest-attestation.json', sha256: process.env.MANIFEST_ATTESTATION_SHA256 }
+  manifestAttestation: { id: Number(process.env.MANIFEST_ATTESTATION_ASSET_ID), name: 'manifest-attestation.json', sha256: process.env.MANIFEST_ATTESTATION_SHA256 },
+  sourceArchiveAttestation: { id: Number(process.env.SOURCE_ARCHIVE_ATTESTATION_ASSET_ID), name: 'source-archive-attestation-verification.json', sha256: process.env.SOURCE_ARCHIVE_ATTESTATION_SHA256 },
+  sourceInventoryAttestation: { id: Number(process.env.SOURCE_INVENTORY_ATTESTATION_ASSET_ID), name: 'source-inventory-attestation-verification.json', sha256: process.env.SOURCE_INVENTORY_ATTESTATION_SHA256 }
 };
 if (!token || !Number.isSafeInteger(releaseId) || !releaseTag || !Number.isSafeInteger(sourceRunId) || !Number.isSafeInteger(sourceAttempt)) {
   throw new Error('Draft release verification inputs are incomplete.');
@@ -41,7 +43,7 @@ if (release.id !== releaseId || release.tag_name !== releaseTag || release.draft
 }
 const assetsResponse = await request(api + '/repos/air-office/office/releases/' + releaseId + '/assets?per_page=100');
 const assets = await assetsResponse.json();
-if (!Array.isArray(assets) || assets.length !== 4) throw new Error('Draft release must contain exactly four expected assets.');
+if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release must contain exactly four expected assets.');
 const outDir = process.env.RELEASE_ASSET_DIR || 'release-assets';
 await mkdir(outDir, { recursive: true });
 const verified = {};
