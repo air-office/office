@@ -72,8 +72,15 @@ def main() -> None:
     target_workflow_sha = os.environ.get("GITHUB_WORKFLOW_SHA", "")
     if os.environ.get("GITHUB_REPOSITORY") != "air-office/office" or target_repo_id != 1511103258:
         fail("Target workflow is not running in air-office/office.")
-    if not target_workflow_ref.endswith(".github/workflows/production-pages.yml@refs/heads/main"):
-        fail("Target deployment workflow must run from air-office/office:main.")
+    if target_workflow_ref != "air-office/office/.github/workflows/production-pages.yml@refs/heads/main":
+        fail("Target deployment workflow must be the trusted production workflow on air-office/office:main.")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main" or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+        fail("Production candidate preparation must be manually dispatched from target main.")
+    if target_workflow_sha != os.environ.get("GITHUB_SHA") or len(target_workflow_sha) != 40 or any(char not in "0123456789abcdef" for char in target_workflow_sha):
+        fail("Target workflow SHA must match the exact main commit.")
+    if target_run < 1 or target_attempt < 1:
+        fail("Target workflow run identity is invalid.")
+    target_workflow_path = ".github/workflows/production-pages.yml"
 
     manifest = {
         "schema": 1,
@@ -114,10 +121,12 @@ def main() -> None:
         "targetBuild": {
             "repository": "air-office/office",
             "repositoryId": target_repo_id,
+            "workflowPath": target_workflow_path,
             "workflowRef": target_workflow_ref,
             "workflowSha": target_workflow_sha,
             "runId": target_run,
-            "runAttempt": target_attempt
+            "runAttempt": target_attempt,
+            "event": os.environ["GITHUB_EVENT_NAME"]
         },
         "inspection": {
             "policy": "office-pages-zip-v1",
