@@ -229,4 +229,11 @@ const target = {
   verifiedAt: new Date().toISOString()
 };
 await writeFile('rollback-target.json', JSON.stringify(target, null, 2) + '\n');
+await appendFile(process.env.GITHUB_OUTPUT,
+  'pages_release_id=' + pagesRelease.id + '\n' +
+  'pages_release_tag=' + pagesRelease.tag_name + '\n' +
+  'manifest_sha256=' + manifestSha + '\n' +
+  'bundle_sha256=' + bundleSha + '\n' +
+  'source_commit_sha=' + manifest.source.commit + '\n' +
+  'target_workflow_sha=' + manifest.targetBuild.workflowSha + '\n');
 process.stdout.write('Verified known-good immutable Pages bundle and both linked audit records for rollback.\n');
