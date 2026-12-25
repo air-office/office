@@ -148,6 +148,34 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
     priorApproval.productionEnvironment?.reviewer?.id !== authRecord.approval?.ownerUserId) {
   throw new Error('Prior candidate receipt, approval evidence or immutable policy differs from the authorisation record.');
 }
+const productionWorkflow = await get('/repos/air-office/office/actions/workflows/production-pages.yml');
+const bundleBuildRun = await get('/repos/air-office/office/actions/runs/' + authRecord.targetBuild.runId);
+const publicationRun = await get('/repos/air-office/office/actions/runs/' + authRecord.approval.targetWorkflow.runId);
+if (bundleBuildRun.id !== authRecord.targetBuild.runId ||
+    Number(bundleBuildRun.repository?.id || bundleBuildRun.repository_id) !== 1511103258 ||
+    bundleBuildRun.workflow_id !== productionWorkflow.id ||
+    bundleBuildRun.path !== '.github/workflows/production-pages.yml' ||
+    bundleBuildRun.head_branch !== 'main' || bundleBuildRun.head_sha !== authRecord.targetBuild.workflowSha ||
+    bundleBuildRun.run_attempt !== authRecord.targetBuild.runAttempt ||
+    bundleBuildRun.event !== 'workflow_dispatch' || bundleBuildRun.status !== 'completed' ||
+    bundleBuildRun.conclusion !== 'success') {
+  throw new Error('Original bundle build run is not the exact successful trusted production workflow run.');
+}
+if (publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
+    Number(publicationRun.repository?.id || publicationRun.repository_id) !== 1511103258 ||
+    publicationRun.workflow_id !== authRecord.approval.targetWorkflow.workflowId ||
+    publicationRun.path !== authRecord.approval.targetWorkflow.workflowPath ||
+    publicationRun.head_branch !== 'main' || publicationRun.head_sha !== authRecord.approval.targetWorkflow.workflowSha ||
+    publicationRun.run_attempt !== authRecord.approval.targetWorkflow.runAttempt ||
+    publicationRun.event !== 'workflow_dispatch' || publicationRun.status !== 'completed' ||
+    publicationRun.conclusion !== 'success' ||
+    verificationRecord.targetWorkflow?.runId !== publicationRun.id ||
+    verificationRecord.targetWorkflow?.runAttempt !== publicationRun.run_attempt ||
+    verificationRecord.targetWorkflow?.workflowId !== publicationRun.workflow_id ||
+    verificationRecord.targetWorkflow?.workflowPath !== publicationRun.path ||
+    verificationRecord.targetWorkflow?.workflowSha !== publicationRun.head_sha) {
+  throw new Error('Original publication and verification records do not match the exact successful target workflow run.');
+}
 if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
     authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
     authRecord.pagesRelease?.immutableReleaseEvidence?.id !== pagesReleaseId ||
