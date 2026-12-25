@@ -256,7 +256,7 @@ def validate_name_set(infos: list[zipfile.ZipInfo], allowed: set[str] = ALLOWED)
             fail(f"Duplicate or case-folding-colliding path: {name}")
         seen.add(name)
         folded.add(key)
-    if seen != ALLOWED:
+    if seen != allowed:
         fail(f"Archive file inventory differs from strict allowlist; got {sorted(seen)}")
 
 def main() -> None:
