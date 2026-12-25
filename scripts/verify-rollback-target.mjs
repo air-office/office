@@ -128,7 +128,15 @@ for (const expected of evidenceAssets) {
 const manifest = JSON.parse(await readFile(path.join(releaseDir, 'build-manifest.json'), 'utf8'));
 const manifestSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'build-manifest.json'))).digest('hex');
 const bundleSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'pages-bundle.zip'))).digest('hex');
-if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.repositoryId !== 1484536517 ||
+if (manifest.targetBuild?.repository !== 'air-office/office' || manifest.targetBuild?.repositoryId !== 1511103258 ||
+    manifest.targetBuild?.workflowPath !== '.github/workflows/production-pages.yml' ||
+    manifest.targetBuild?.workflowRef !== authRecord.approval?.targetWorkflow?.workflowRef ||
+    manifest.targetBuild?.workflowSha !== authRecord.approval?.targetWorkflow?.workflowSha ||
+    manifest.targetBuild?.runId !== authRecord.approval?.targetWorkflow?.runId ||
+    manifest.targetBuild?.runAttempt !== authRecord.approval?.targetWorkflow?.runAttempt ||
+    manifest.targetBuild?.event !== 'workflow_dispatch' ||
+    !/^[a-f0-9]{40}$/.test(manifest.targetBuild?.workflowSha || '') ||
+    manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.repositoryId !== 1484536517 ||
     manifest.source.ref !== 'refs/heads/main' || manifest.source.event !== 'push' ||
     manifest.source.conclusion !== 'success' || manifest.source.workflowSha !== manifest.source.commit ||
     authRecord.source.repository !== manifest.source.repository ||
