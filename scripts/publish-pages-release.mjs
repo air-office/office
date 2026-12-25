@@ -11,7 +11,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: {
     Accept: options.accept || 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28',
+    'X-GitHub-Api-Version': '2026-03-10',
     ...(options.headers || {})
   }, redirect: 'follow' });
   const body = await response.text();
@@ -42,7 +42,7 @@ for (const item of expected) {
   if (matches.length !== 1) throw new Error('Approved immutable Pages asset ID/name changed: ' + item.name);
   const asset = matches[0];
   const response = await fetch(api + '/repos/air-office/office/releases/assets/' + asset.id, {
-    headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' },
+    headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
     redirect: 'follow'
   });
   if (!response.ok) throw new Error('Cannot re-fetch immutable Pages asset ' + item.name);
