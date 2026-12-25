@@ -50,8 +50,16 @@ def main() -> None:
         fail("Canonical manifest source is not the trusted successful source-main build.")
     if manifest.get("source", {}).get("commit") != args.expected_source_commit:
         fail("Canonical manifest source commit differs from the approved candidate receipt.")
-    if (manifest.get("targetBuild", {}).get("repository") != "air-office/office" or
-            not manifest.get("targetBuild", {}).get("workflowRef", "").endswith(".github/workflows/production-pages.yml@refs/heads/main")):
+    target_build = manifest.get("targetBuild", {})
+    if (target_build.get("repository") != "air-office/office" or
+            target_build.get("repositoryId") != 1511103258 or
+            target_build.get("workflowPath") != ".github/workflows/production-pages.yml" or
+            target_build.get("workflowRef") != "air-office/office/.github/workflows/production-pages.yml@refs/heads/main" or
+            target_build.get("event") != "workflow_dispatch" or
+            not isinstance(target_build.get("runId"), int) or target_build.get("runId") < 1 or
+            not isinstance(target_build.get("runAttempt"), int) or target_build.get("runAttempt") < 1 or
+            not isinstance(target_build.get("workflowSha"), str) or len(target_build.get("workflowSha")) != 40 or
+            any(char not in "0123456789abcdef" for char in target_build.get("workflowSha"))):
         fail("Canonical manifest target workflow identity is invalid.")
     expected_files = manifest.get("files", [])
     if {item.get("path") for item in expected_files} != policy.ALLOWED or len(expected_files) != len(policy.ALLOWED):
