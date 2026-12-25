@@ -151,6 +151,7 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
 if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
     authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
     authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved' ||
+    authRecord.approval?.approvalsApi?.state !== 'approved' || authRecord.approval?.approvalsApi?.reviewerId !== authRecord.approval?.ownerUserId ||
     !authRecord.approval?.ownerUserId || !authRecord.approval?.auditEvent?.documentId ||
     !authRecord.approval?.auditEvent?.timestampUtc || !authRecord.approval?.candidateReceiptArtifactId ||
     authRecord.environmentPolicy?.name !== 'production' ||
