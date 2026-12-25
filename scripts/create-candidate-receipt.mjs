@@ -45,8 +45,26 @@ if (release.release.draft !== true || release.source.runId !== sourceRunId ||
   throw new Error('Candidate release, source or production environment metadata mismatch.');
 }
 const manifest = JSON.parse(await readFile(release.assets.manifest.path, 'utf8'));
-if (manifest.source.commit !== sourceSha || manifest.source.runId !== sourceRunId || manifest.source.runAttempt !== sourceAttempt) {
-  throw new Error('Candidate manifest does not match requested source commit and run.');
+const source = manifest.source;
+const targetBuild = manifest.targetBuild;
+const sourceArtifacts = manifest.sourceArtifacts;
+if (source.repository !== 'air-ltd/office-suite' || source.repositoryId !== 1484536517 ||
+    source.ref !== 'refs/heads/main' || source.event !== 'push' || source.conclusion !== 'success' ||
+    source.commit !== sourceSha || source.runId !== sourceRunId || source.runAttempt !== sourceAttempt ||
+    source.workflowId !== sourceMeta.workflowId || source.workflowPath !== sourceMeta.workflowPath ||
+    source.workflowRef !== sourceMeta.workflowRef || source.workflowSha !== sourceMeta.workflowSha ||
+    sourceArtifacts.siteArchive.artifactId !== sourceMeta.archive.id ||
+    sourceArtifacts.siteArchive.artifactName !== sourceMeta.archive.name ||
+    sourceArtifacts.siteArchive.artifactDigest !== sourceMeta.archive.digest ||
+    sourceArtifacts.companionInventory.artifactId !== sourceMeta.inventory.id ||
+    sourceArtifacts.companionInventory.artifactName !== sourceMeta.inventory.name ||
+    sourceArtifacts.companionInventory.artifactDigest !== sourceMeta.inventory.digest) {
+  throw new Error('Candidate manifest source provenance does not match the independently verified source run and artifacts.');
+}
+if (targetBuild.repository !== 'air-office/office' || targetBuild.repositoryId !== 1511103258 ||
+    !String(targetBuild.workflowRef || '').endsWith(run.path + '@refs/heads/main') ||
+    targetBuild.workflowSha !== run.head_sha || targetBuild.runId !== runId || targetBuild.runAttempt !== attempt) {
+  throw new Error('Candidate manifest target-build provenance does not match this exact trusted workflow run.');
 }
 const receipt = {
   schema: 1,
