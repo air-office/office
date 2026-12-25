@@ -1,0 +1,369 @@
+name: Roll back production Pages release
+
+run-name: Office Suite rollback to Pages release ${{ inputs.pages_release_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages_release_id:
+        description: Immutable Pages bundle release ID to restore
+        required: true
+        type: string
+      authorisation_release_id:
+        description: Immutable release-authorisation record release ID for that bundle
+        required: true
+        type: string
+      verification_release_id:
+        description: Immutable successful deployment-verification record release ID
+        required: true
+        type: string
+      reason:
+        description: Reason for rollback (10–500 characters)
+        required: true
+        type: string
+
+concurrency:
+  group: office-suite-production-pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  request-summary:
+    name: Validate rollback request
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Validate rollback inputs
+        env:
+          PAGES_RELEASE_ID: ${{ inputs.pages_release_id }}
+          AUTHORISATION_RELEASE_ID: ${{ inputs.authorisation_release_id }}
+          VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          [[ "$PAGES_RELEASE_ID" =~ ^[0-9]+$ ]]
+          [[ "$AUTHORISATION_RELEASE_ID" =~ ^[0-9]+$ ]]
+          [[ "$VERIFICATION_RELEASE_ID" =~ ^[0-9]+$ ]]
+          reason_length="$(printf '%s' "$ROLLBACK_REASON" | wc -c)"
+          [[ "$reason_length" -ge 10 && "$reason_length" -le 500 ]]
+          {
+            echo "# Production rollback request"
+            echo
+            echo "- Pages bundle release: $PAGES_RELEASE_ID"
+            echo "- Prior authorisation release: $AUTHORISATION_RELEASE_ID"
+            echo "- Prior successful verification release: $VERIFICATION_RELEASE_ID"
+            echo "- Reason: $ROLLBACK_REASON"
+            echo
+            echo "The supplied IDs are untrusted. The protected preparation job independently verifies all three immutable releases and their linkage."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  prepare:
+    name: Prepare and stage candidate
+    needs: request-summary
+    runs-on: ubuntu-24.04
+    environment: production-prepare
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Verify protected preparation environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: production-prepare
+        run: node scripts/check-environment.mjs
+      - name: Verify known-good immutable bundle and both prior audit records
+        id: verify_target
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_ID: ${{ inputs.pages_release_id }}
+          AUTHORISATION_RELEASE_ID: ${{ inputs.authorisation_release_id }}
+          VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: node scripts/verify-rollback-target.mjs
+      - name: Require patched GitHub CLI for attestation verification
+        run: |
+          set -euo pipefail
+          version="$(gh version | awk 'NR == 1 {print $3}')"
+          dpkg --compare-versions "$version" ge "2.102.0"
+      - name: Verify retained manifest and bundle attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/build-manifest.json --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
+          gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
+      - name: Summarise verified rollback candidate
+        run: |
+          {
+            echo "# Known-good rollback candidate verified"
+            echo
+            echo "- Pages release: ${{ steps.verify_target.outputs.pages_release_id }} (${{ steps.verify_target.outputs.pages_release_tag }})"
+            echo "- Source commit: ${{ steps.verify_target.outputs.source_commit_sha }}"
+            echo "- Manifest SHA-256: ${{ steps.verify_target.outputs.manifest_sha256 }}"
+            echo "- Bundle SHA-256: ${{ steps.verify_target.outputs.bundle_sha256 }}"
+            echo
+            echo "Both prior immutable audit records were verified. A new owner approval is still required."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  candidate-summary:
+    name: Create candidate approval summary
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      attestations: read
+      contents: read
+    outputs:
+      receipt_artifact_id: ${{ steps.verify_receipt.outputs.receipt_artifact_id }}
+      receipt_artifact_digest: ${{ steps.verify_receipt.outputs.receipt_artifact_digest }}
+      receipt_sha256: ${{ steps.create_receipt.outputs.receipt_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Verify production environment reviewer and branch policy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: production
+          PRODUCTION_OWNER_GITHUB_ID: '81801445'
+        run: node scripts/check-environment.mjs
+      - name: Re-fetch and verify all rollback releases and assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_ID: ${{ inputs.pages_release_id }}
+          AUTHORISATION_RELEASE_ID: ${{ inputs.authorisation_release_id }}
+          VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: node scripts/verify-rollback-target.mjs
+      - name: Verify retained target attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/build-manifest.json --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
+          gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
+      - name: Create rollback-specific candidate receipt
+        id: create_receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-rollback-candidate-receipt.mjs
+      - name: Upload run-attempt-scoped rollback receipt
+        id: upload_receipt
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify rollback receipt artifact ID and digest
+        id: verify_receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPLOADED_ARTIFACT_ID: ${{ steps.upload_receipt.outputs.artifact-id }}
+          UPLOADED_ARTIFACT_DIGEST: ${{ steps.upload_receipt.outputs.artifact-digest }}
+        run: node scripts/verify-candidate-artifact.mjs
+
+  publish:
+    name: Publish approved rollback bundle
+    needs: [prepare, candidate-summary]
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://air-office.github.io/office/
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+      deployments: write
+      id-token: write
+      pages: write
+    env:
+      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+      BWS_GITHUB_APP_KEY_SECRET_ID: ${{ vars.BWS_GITHUB_APP_KEY_SECRET_ID }}
+      GITHUB_APP_ID: ${{ vars.GITHUB_APP_ID }}
+      PRODUCTION_OWNER_GITHUB_ID: '81801445'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
+      - name: Download and verify exact rollback candidate receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RECEIPT_ARTIFACT_ID: ${{ needs.candidate-summary.outputs.receipt_artifact_id }}
+          RECEIPT_ARTIFACT_DIGEST: ${{ needs.candidate-summary.outputs.receipt_artifact_digest }}
+          RECEIPT_ARTIFACT_ZIP: receipt-artifact.zip
+        run: |
+          set -euo pipefail
+          node scripts/download-target-artifact.mjs
+          python scripts/extract-source-artifact.py --archive receipt-artifact.zip --entry candidate-receipt.json --output candidate-receipt.json
+      - name: Validate protected production configuration
+        run: |
+          set -euo pipefail
+          test -n "$BWS_ACCESS_TOKEN"
+          test -n "$BWS_GITHUB_APP_KEY_SECRET_ID"
+          test -n "$GITHUB_APP_ID"
+      - name: Install pinned Bitwarden Secrets Manager CLI
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
+            --output "$RUNNER_TEMP/bws.zip"
+          echo "ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860  $RUNNER_TEMP/bws.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/bws"
+          unzip -q "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
+          test -f "$RUNNER_TEMP/bws/bws"
+          chmod 0755 "$RUNNER_TEMP/bws/bws"
+          echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
+      - name: Retrieve GitHub App private key from BWS
+        run: |
+          set -euo pipefail
+          key="$(bws secret get "$BWS_GITHUB_APP_KEY_SECRET_ID" --output json | jq -er '.value')"
+          printf '%s' "$key" | base64 --decode | grep 'BEGIN .*PRIVATE KEY' > /dev/null
+          echo "::add-mask::$key"
+          echo "GITHUB_APP_PRIVATE_KEY_B64=$key" >> "$GITHUB_ENV"
+          unset key
+      - name: Create organisation audit-log token
+        id: audit_token
+        env:
+          APP_TOKEN_OWNER: air-office
+          APP_TOKEN_PERMISSIONS: '{"organization_administration":"read"}'
+          APP_TOKEN_OUTPUT: audit_token
+        run: node scripts/github-app-token.mjs
+      - name: Re-verify immutable rollback bundle and both linked records
+        id: verify_target
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_ID: ${{ inputs.pages_release_id }}
+          AUTHORISATION_RELEASE_ID: ${{ inputs.authorisation_release_id }}
+          VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
+          ROLLBACK_REASON: ${{ inputs.reason }}
+        run: node scripts/verify-rollback-target.mjs
+      - name: Require patched GitHub CLI for attestation verification
+        run: |
+          set -euo pipefail
+          version="$(gh version | awk 'NR == 1 {print $3}')"
+          dpkg --compare-versions "$version" ge "2.102.0"
+      - name: Re-verify retained target attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/build-manifest.json --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
+          gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
+      - name: Verify exact new rollback approval and audit timestamp
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AUDIT_TOKEN: ${{ steps.audit_token.outputs.audit_token }}
+          RECEIPT_PATH: candidate-receipt.json
+          RECEIPT_SHA256: ${{ needs.candidate-summary.outputs.receipt_sha256 }}
+          RECEIPT_ARTIFACT_ID: ${{ needs.candidate-summary.outputs.receipt_artifact_id }}
+          RECEIPT_ARTIFACT_DIGEST: ${{ needs.candidate-summary.outputs.receipt_artifact_digest }}
+          APPROVAL_EVIDENCE_PATH: approval-evidence.json
+          EXPECTED_WORKFLOW_PATH: .github/workflows/rollback-production.yml
+          PUBLISH_JOB_NAME: Publish approved rollback bundle
+        run: node scripts/verify-production-approval.mjs
+      - name: Verify organisation immutable-release policy
+        env:
+          AUDIT_TOKEN: ${{ steps.audit_token.outputs.audit_token }}
+          IMMUTABLE_POLICY_PATH: immutable-release-policy.json
+        run: node scripts/verify-immutable-release-policy.mjs
+      - name: Verify production Pages configuration and origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-pages-config.mjs
+      - name: Preserve source attestation verification evidence
+        run: |
+          set -euo pipefail
+          cp release-assets/source-archive-attestation-verification.json source-archive-attestation-verification.json
+          cp release-assets/source-inventory-attestation-verification.json source-inventory-attestation-verification.json
+      - name: Create new immutable rollback authorisation record
+        id: authorisation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-release-authorisation.mjs
+      - name: Validate immutable Pages bundle and extract deployment files
+        env:
+          SOURCE_COMMIT_SHA: ${{ steps.verify_target.outputs.source_commit_sha }}
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-bundle.py \
+            --bundle release-assets/pages-bundle.zip \
+            --manifest release-assets/build-manifest.json \
+            --expected-bundle-sha256 "${{ steps.verify_target.outputs.bundle_sha256 }}" \
+            --expected-manifest-sha256 "${{ steps.verify_target.outputs.manifest_sha256 }}" \
+            --expected-source-commit "$SOURCE_COMMIT_SHA" \
+            --destination "$RUNNER_TEMP/office-pages-rollback-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Upload exact restored static site to GitHub Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: ${{ runner.temp }}/office-pages-rollback-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Deploy restored Pages artifact
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          token: ${{ github.token }}
+          timeout: 600
+      - name: Verify live production files and capture rollback deployment identity
+        id: verify_deployment
+        if: always() && steps.deploy.outcome != 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_ACTION_OUTCOME: ${{ steps.deploy.outcome }}
+          DEPLOY_PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          PAGES_RELEASE_ID: ${{ steps.verify_target.outputs.pages_release_id }}
+          PAGES_RELEASE_TAG: ${{ steps.verify_target.outputs.pages_release_tag }}
+          MANIFEST_SHA256: ${{ steps.verify_target.outputs.manifest_sha256 }}
+          BUNDLE_SHA256: ${{ steps.verify_target.outputs.bundle_sha256 }}
+          PUBLISH_JOB_NAME: Publish approved rollback bundle
+        run: node scripts/verify-deployed-pages.mjs
+      - name: Publish immutable rollback deployment verification record
+        id: create_verification_record
+        if: always() && steps.verify_deployment.outcome != 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-deployment-verification-record.mjs
+      - name: Fail workflow if rollback verification failed
+        if: always() && steps.create_verification_record.outcome == 'success' && steps.create_verification_record.outputs.deployment_result == 'failure'
+        run: |
+          echo "::error::Rollback deployment verification failed. The immutable failure record has been published."
+          exit 1
+      - name: Alert on missing rollback verification record
+        if: failure() && steps.deploy.outcome == 'success' && steps.create_verification_record.outcome != 'success'
+        run: |
+          echo "::error::Rollback may already be live, but its immutable deployment verification record could not be published. Investigate immediately."
