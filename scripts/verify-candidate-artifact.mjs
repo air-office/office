@@ -6,7 +6,7 @@ const expectedDigest = process.env.UPLOADED_ARTIFACT_DIGEST;
 const name = 'candidate-receipt-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT;
 if (!token || !Number.isSafeInteger(artifactId) || !expectedDigest) throw new Error('Candidate artifact verification inputs are incomplete.');
 const response = await fetch('https://api.github.com/repos/air-office/office/actions/runs/' + process.env.GITHUB_RUN_ID + '/artifacts?per_page=100', {
-  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' }
+  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' }
 });
 const body = await response.text();
 if (!response.ok) throw new Error('Candidate artifact metadata lookup failed (' + response.status + '): ' + body.slice(0, 1000));
