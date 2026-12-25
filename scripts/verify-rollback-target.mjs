@@ -38,7 +38,26 @@ async function getAssets(id) {
   return await response.json();
 }
 async function downloadAsset(asset, output) {
-  if (!asset || !Number.isSafeInteger(asset.id) || asset.state !== 'uploaded') throw new Error('Rollback release asset metadata is invalid.');
+  const limits = {
+    'pages-bundle.zip': 256 * 1024 * 1024,
+    'build-manifest.json': 10 * 1024 * 1024,
+    'bundle-attestation.json': 20 * 1024 * 1024,
+    'manifest-attestation.json': 20 * 1024 * 1024,
+    'source-archive-attestation-verification.json': 20 * 1024 * 1024,
+    'source-inventory-attestation-verification.json': 20 * 1024 * 1024,
+    'release-authorisation.json': 10 * 1024 * 1024,
+    'deployment-verification.json': 10 * 1024 * 1024,
+    'candidate-receipt.json': 1 * 1024 * 1024,
+    'approval-evidence.json': 5 * 1024 * 1024,
+    'target-bundle-attestation-verification.json': 20 * 1024 * 1024,
+    'target-manifest-attestation-verification.json': 20 * 1024 * 1024,
+    'immutable-release-policy.json': 1 * 1024 * 1024
+  };
+  const maximumBytes = limits[asset?.name];
+  if (!asset || !Number.isSafeInteger(asset.id) || asset.state !== 'uploaded' ||
+      !Number.isSafeInteger(asset.size) || asset.size < 1 || !maximumBytes || asset.size > maximumBytes) {
+    throw new Error('Rollback release asset metadata or size is invalid: ' + (asset?.name || 'unknown'));
+  }
   const response = await request(api + '/repos/air-office/office/releases/assets/' + asset.id, 'application/octet-stream');
   const bytes = Buffer.from(await response.arrayBuffer());
   const sha = createHash('sha256').update(bytes).digest('hex');
@@ -71,6 +90,43 @@ const authDownloaded = await downloadAsset(authAsset[0], 'prior-release-authoris
 const verificationDownloaded = await downloadAsset(verificationAsset[0], 'prior-deployment-verification.json');
 const authRecord = JSON.parse(authDownloaded.bytes.toString('utf8'));
 const verificationRecord = JSON.parse(verificationDownloaded.bytes.toString('utf8'));
+const expectedEvidenceNames = [
+  'candidate-receipt.json', 'approval-evidence.json',
+  'source-archive-attestation-verification.json', 'source-inventory-attestation-verification.json',
+  'target-bundle-attestation-verification.json', 'target-manifest-attestation-verification.json',
+  'immutable-release-policy.json'
+];
+if (!Array.isArray(authRecord.evidenceAssets) || authRecord.evidenceAssets.length !== expectedEvidenceNames.length ||
+    expectedEvidenceNames.some(name => authRecord.evidenceAssets.filter(item => item.name === name).length !== 1)) {
+  throw new Error('Prior authorisation record does not bind all seven immutable evidence assets.');
+}
+await mkdir('prior-authorisation-evidence', { recursive: false });
+const priorEvidence = {};
+for (const expected of authRecord.evidenceAssets) {
+  const matches = authorisationAssets.filter(asset => asset.id === expected.id && asset.name === expected.name && asset.state === 'uploaded');
+  if (matches.length !== 1 || matches[0].size !== expected.size) throw new Error('Prior authorisation evidence asset identity changed: ' + expected.name);
+  const downloaded = await downloadAsset(matches[0], path.join('prior-authorisation-evidence', expected.name));
+  if (downloaded.sha256 !== expected.sha256 || downloaded.size !== expected.size) throw new Error('Prior authorisation evidence digest mismatch: ' + expected.name);
+  priorEvidence[expected.name] = downloaded;
+}
+const priorReceipt = JSON.parse(priorEvidence['candidate-receipt.json'].bytes.toString('utf8'));
+const priorApproval = JSON.parse(priorEvidence['approval-evidence.json'].bytes.toString('utf8'));
+const priorImmutablePolicy = JSON.parse(priorEvidence['immutable-release-policy.json'].bytes.toString('utf8'));
+if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
+    priorEvidence['approval-evidence.json'].sha256 !== authRecord.approvalEvidenceSha256 ||
+    priorEvidence['immutable-release-policy.json'].sha256 !== authRecord.immutableReleasePolicySha256 ||
+    JSON.stringify(priorImmutablePolicy) !== JSON.stringify(authRecord.immutableReleasePolicy) ||
+    priorReceipt.pagesRelease?.id !== pagesReleaseId || priorReceipt.pagesRelease?.tag !== pagesRelease.tag_name ||
+    priorReceipt.source?.commit !== authRecord.source?.commit ||
+    priorReceipt.target?.runId !== authRecord.approval?.targetWorkflow?.runId ||
+    priorReceipt.target?.runAttempt !== authRecord.approval?.targetWorkflow?.runAttempt ||
+    priorApproval.candidateReceipt?.artifactId !== authRecord.approval?.candidateReceiptArtifactId ||
+    priorApproval.candidateReceipt?.contentSha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
+    priorApproval.approvalAuditEvent?._document_id !== authRecord.approval?.auditEvent?.documentId ||
+    priorApproval.approvalAuditEvent?.timestampUtc !== authRecord.approval?.auditEvent?.timestampUtc ||
+    priorApproval.productionEnvironment?.reviewer?.id !== authRecord.approval?.ownerUserId) {
+  throw new Error('Prior candidate receipt, approval evidence or immutable policy differs from the authorisation record.');
+}
 if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
     authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
     authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved' ||
