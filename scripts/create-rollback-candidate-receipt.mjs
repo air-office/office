@@ -18,7 +18,7 @@ const response = await fetch('https://api.github.com/repos/air-office/office/act
 const body = await response.text();
 if (!response.ok) throw new Error('Cannot verify rollback workflow run (' + response.status + '): ' + body.slice(0, 1000));
 const run = JSON.parse(body);
-if (Number(run.repository?.id || run.repository_id) !== 1511103258 ||
+if (Number(run.repository?.id || run.repository_id) !== 1511103258 || run.status !== 'in_progress' ||
     run.path !== '.github/workflows/rollback-production.yml' || run.event !== 'workflow_dispatch' ||
     run.head_branch !== 'main' || run.head_sha !== process.env.GITHUB_WORKFLOW_SHA ||
     run.run_attempt !== attempt) throw new Error('Rollback workflow is not running from the trusted target main branch.');
