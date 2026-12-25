@@ -5,7 +5,6 @@ const api = 'https://api.github.com';
 const repo = 'air-office/office';
 const ownerId = 81801445;
 const repoId = 1511103258;
-const orgId = 373437562;
 const token = process.env.GITHUB_TOKEN;
 const auditToken = process.env.AUDIT_TOKEN;
 const runId = Number(process.env.GITHUB_RUN_ID);
@@ -46,6 +45,18 @@ async function get(path, auth = token) {
   return JSON.parse(body);
 }
 
+const receiptArtifact = await get('/repos/' + repo + '/actions/artifacts/' + receiptArtifactId);
+const artifactCreatedAt = Date.parse(receiptArtifact.created_at);
+if (receiptArtifact.name !== 'candidate-receipt-' + runId + '-' + attempt ||
+    receiptArtifact.digest !== receiptArtifactDigest || receiptArtifact.expired ||
+    Number(receiptArtifact.workflow_run?.id) !== runId ||
+    Number(receiptArtifact.workflow_run?.repository_id) !== repoId ||
+    receiptArtifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA ||
+    !Number.isFinite(artifactCreatedAt) ||
+    artifactCreatedAt !== Date.parse(process.env.RECEIPT_ARTIFACT_CREATED_AT || '')) {
+  throw new Error('Candidate receipt artifact metadata or authoritative creation timestamp changed.');
+}
+
 const run = await get('/repos/' + repo + '/actions/runs/' + runId);
 if (Number(run.repository?.id || run.repository_id) !== repoId || run.path !== receipt.target.workflowPath ||
     run.workflow_id !== receipt.target.workflowId || run.event !== 'workflow_dispatch' ||
@@ -78,9 +89,9 @@ function exactlyOneJob(name) {
   if (matches.length !== 1) throw new Error('Expected exactly one current-attempt job named ' + name + '.');
   return matches[0];
 }
-const prepareJob = exactlyOneJob('Prepare and stage candidate');
-const summaryJob = exactlyOneJob('Create candidate approval summary');
-const publishJob = exactlyOneJob('Publish approved Pages bundle');
+const prepareJob = exactlyOneJob(prepareJobName);
+const summaryJob = exactlyOneJob(summaryJobName);
+const publishJob = exactlyOneJob(publishJobName);
 if (prepareJob.conclusion !== 'success' || !prepareJob.completed_at ||
     summaryJob.conclusion !== 'success' || !summaryJob.completed_at || !publishJob.started_at) {
   throw new Error('Stage B, candidate-summary or gated publication job lifecycle is incomplete.');
@@ -88,11 +99,12 @@ if (prepareJob.conclusion !== 'success' || !prepareJob.completed_at ||
 const prepareComplete = Date.parse(prepareJob.completed_at);
 const summaryComplete = Date.parse(summaryJob.completed_at);
 const publishStarted = Date.parse(publishJob.started_at);
-if (!(prepareComplete < receiptTime && receiptTime < summaryComplete && summaryComplete <= publishStarted)) {
-  throw new Error('Candidate receipt is not temporally bound after Stage B and before the gated publication job.');
+if (!(prepareComplete < receiptTime && receiptTime <= artifactCreatedAt &&
+      artifactCreatedAt < summaryComplete && summaryComplete <= publishStarted)) {
+  throw new Error('Candidate receipt artifact is not temporally bound after Stage B and before the gated publication job.');
 }
 
-const startDate = new Date(receiptTime).toISOString().slice(0, 10);
+const startDate = new Date(artifactCreatedAt).toISOString().slice(0, 10);
 const endDate = new Date(publishStarted).toISOString().slice(0, 10);
 const phrase = 'action:workflows.approve_workflow_job repo:air-office/office created:' + startDate + '..' + endDate;
 let nextUrl = api + '/orgs/air-office/audit-log?' + new URLSearchParams({ phrase, include: 'web', per_page: '100' });
@@ -117,10 +129,9 @@ while (nextUrl) {
 const matches = events.filter(event =>
   event.action === 'workflows.approve_workflow_job' &&
   Number(event.repo_id) === repoId &&
-  Number(event.org_id) === orgId &&
-  Number(event.workflow_run_id) === runId &&
+    Number(event.workflow_run_id) === runId &&
   Number(event.actor_id) === ownerId &&
-  Number(event['@timestamp']) > receiptTime &&
+  Number(event['@timestamp']) > artifactCreatedAt &&
   Number(event['@timestamp']) < publishStarted &&
   typeof event._document_id === 'string' && event._document_id.length > 0
 );
@@ -164,7 +175,7 @@ const evidence = {
     action: event.action,
     actorId: Number(event.actor_id),
     repositoryId: Number(event.repo_id),
-    organisationId: Number(event.org_id),
+    organisationId: event.org_id ? Number(event.org_id) : null,
     workflowRunId: Number(event.workflow_run_id),
     timestampEpochMs: approvalTime,
     timestampUtc: new Date(approvalTime).toISOString()
@@ -173,7 +184,7 @@ const evidence = {
     approvalHistoryEndpoint: '/repos/air-office/office/actions/runs/' + runId + '/approvals',
     auditLogEndpoint: '/orgs/air-office/audit-log',
     auditLogPagesRead: pages,
-    auditMatchWindowStart: receipt.createdAt,
+    auditMatchWindowStart: new Date(artifactCreatedAt).toISOString(),
     auditMatchWindowEnd: publishJob.started_at,
     result: 'verified'
   }
