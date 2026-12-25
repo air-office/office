@@ -143,14 +143,14 @@ if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.rep
 const expectedOrigin = 'https://air-office.github.io/office/';
 const verificationUrls = verificationRecord.verification?.urls;
 if (verificationRecord.publication?.origin !== expectedOrigin ||
-    String(verificationRecord.publication?.pageUrl || '').replace(/\\/$/, '') !== expectedOrigin.replace(/\\/$/, '') ||
+    String(verificationRecord.publication?.pageUrl || '').replace(/\/$/, '') !== expectedOrigin.replace(/\/$/, '') ||
     !Array.isArray(verificationUrls) || verificationUrls.length !== manifest.files.length ||
     !Array.isArray(verificationRecord.verification?.failures) || verificationRecord.verification.failures.length !== 0 ||
     verificationRecord.targetWorkflow?.repository !== 'air-office/office' ||
-    !/^\\d+$/.test(String(verificationRecord.targetWorkflow?.runId || '')) ||
-    !/^\\d+$/.test(String(verificationRecord.targetWorkflow?.runAttempt || '')) ||
+    !/^\d+$/.test(String(verificationRecord.targetWorkflow?.runId || '')) ||
+    !/^\d+$/.test(String(verificationRecord.targetWorkflow?.runAttempt || '')) ||
     !/^[a-f0-9]{40}$/.test(verificationRecord.targetWorkflow?.workflowSha || '') ||
-    !String(verificationRecord.targetWorkflow?.workflowRef || '').match(/\\.github\\/workflows\\/(production-pages|rollback-production)\\.yml@refs\\/heads\\/main$/) ||
+    !String(verificationRecord.targetWorkflow?.workflowRef || '').match(/\.github\/workflows\/(production-pages|rollback-production)\.yml@refs\/heads\/main$/) ||
     verificationRecord.publication?.deployment?.environment !== 'github-pages' ||
     verificationRecord.publication?.deployment?.sha !== verificationRecord.targetWorkflow.workflowSha ||
     !['main', 'refs/heads/main'].includes(verificationRecord.publication?.deployment?.ref)) {
