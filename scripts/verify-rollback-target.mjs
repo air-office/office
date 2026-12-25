@@ -122,7 +122,7 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
     priorReceipt.target?.runAttempt !== authRecord.approval?.targetWorkflow?.runAttempt ||
     priorApproval.candidateReceipt?.artifactId !== authRecord.approval?.candidateReceiptArtifactId ||
     priorApproval.candidateReceipt?.contentSha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
-    priorApproval.approvalAuditEvent?._document_id !== authRecord.approval?.auditEvent?.documentId ||
+    priorApproval.approvalAuditEvent?.documentId !== authRecord.approval?.auditEvent?.documentId ||
     priorApproval.approvalAuditEvent?.timestampUtc !== authRecord.approval?.auditEvent?.timestampUtc ||
     priorApproval.productionEnvironment?.reviewer?.id !== authRecord.approval?.ownerUserId) {
   throw new Error('Prior candidate receipt, approval evidence or immutable policy differs from the authorisation record.');
