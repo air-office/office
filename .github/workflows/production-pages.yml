@@ -553,11 +553,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/publish-pages-release.mjs
-      - name: Create immutable release authorisation record
-        id: authorisation
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/create-release-authorisation.mjs
       - name: Validate immutable Pages bundle and extract deployment files
         id: validate_bundle
         env:
@@ -571,6 +566,11 @@ jobs:
             --expected-manifest-sha256 "${{ needs.prepare.outputs.manifest_sha256 }}" \
             --expected-source-commit "$SOURCE_COMMIT_SHA" \
             --destination "$RUNNER_TEMP/office-pages-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Create immutable release authorisation record
+        id: authorisation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-release-authorisation.mjs
       - name: Upload exact approved static site to GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
