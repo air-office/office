@@ -114,6 +114,10 @@ const priorApproval = JSON.parse(priorEvidence['approval-evidence.json'].bytes.t
 const priorImmutablePolicy = JSON.parse(priorEvidence['immutable-release-policy.json'].bytes.toString('utf8'));
 if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
     priorEvidence['approval-evidence.json'].sha256 !== authRecord.approvalEvidenceSha256 ||
+    priorEvidence['source-archive-attestation-verification.json'].sha256 !== authRecord.source?.attestationVerification?.archive?.evidenceSha256 ||
+    priorEvidence['source-inventory-attestation-verification.json'].sha256 !== authRecord.source?.attestationVerification?.inventory?.evidenceSha256 ||
+    priorEvidence['target-bundle-attestation-verification.json'].sha256 !== authRecord.pagesRelease?.attestationVerification?.bundle?.evidenceSha256 ||
+    priorEvidence['target-manifest-attestation-verification.json'].sha256 !== authRecord.pagesRelease?.attestationVerification?.manifest?.evidenceSha256 ||
     priorEvidence['immutable-release-policy.json'].sha256 !== authRecord.immutableReleasePolicySha256 ||
     JSON.stringify(priorImmutablePolicy) !== JSON.stringify(authRecord.immutableReleasePolicy) ||
     priorReceipt.pagesRelease?.id !== pagesReleaseId || priorReceipt.pagesRelease?.tag !== pagesRelease.tag_name ||
