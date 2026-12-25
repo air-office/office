@@ -49,6 +49,8 @@ const receiptArtifact = await get('/repos/' + repo + '/actions/artifacts/' + rec
 const artifactCreatedAt = Date.parse(receiptArtifact.created_at);
 if (receiptArtifact.name !== 'candidate-receipt-' + runId + '-' + attempt ||
     receiptArtifact.digest !== receiptArtifactDigest || receiptArtifact.expired ||
+    !Number.isSafeInteger(receiptArtifact.size_in_bytes) || receiptArtifact.size_in_bytes < 1 || receiptArtifact.size_in_bytes > 1024 * 1024 ||
+    Date.parse(receiptArtifact.expires_at || '') <= Date.now() ||
     Number(receiptArtifact.workflow_run?.id) !== runId ||
     Number(receiptArtifact.workflow_run?.repository_id) !== repoId ||
     receiptArtifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA ||
