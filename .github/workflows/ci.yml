@@ -18,10 +18,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: 3.12.12
           check-latest: false
+      - name: Check Node.js deployment scripts
+        run: |
+          set -euo pipefail
+          for file in scripts/*.mjs; do node --check "$file"; done
+      - name: Parse GitHub Actions workflow YAML
+        run: ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file) }' .github/workflows/*.yml
       - name: Compile deployment scripts
         run: python -m compileall -q scripts tests
       - name: Run archive security tests
