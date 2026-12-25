@@ -252,6 +252,7 @@ jobs:
     outputs:
       receipt_artifact_id: ${{ steps.verify_receipt.outputs.receipt_artifact_id }}
       receipt_artifact_digest: ${{ steps.verify_receipt.outputs.receipt_artifact_digest }}
+      receipt_artifact_created_at: ${{ steps.verify_receipt.outputs.receipt_artifact_created_at }}
       receipt_sha256: ${{ steps.create_receipt.outputs.receipt_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -525,6 +526,7 @@ jobs:
           RECEIPT_SHA256: ${{ needs.candidate-summary.outputs.receipt_sha256 }}
           RECEIPT_ARTIFACT_ID: ${{ needs.candidate-summary.outputs.receipt_artifact_id }}
           RECEIPT_ARTIFACT_DIGEST: ${{ needs.candidate-summary.outputs.receipt_artifact_digest }}
+          RECEIPT_ARTIFACT_CREATED_AT: ${{ needs.candidate-summary.outputs.receipt_artifact_created_at }}
           APPROVAL_EVIDENCE_PATH: approval-evidence.json
         run: node scripts/verify-production-approval.mjs
       - name: Verify organisation immutable-release policy
