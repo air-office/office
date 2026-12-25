@@ -87,7 +87,9 @@ const receipt = {
     manifest: { assetId: release.assets.manifest.id, name: release.assets.manifest.name, sha256: release.assets.manifest.sha256 },
     bundle: { assetId: release.assets.bundle.id, name: release.assets.bundle.name, sha256: release.assets.bundle.sha256 },
     manifestAttestation: { assetId: release.assets.manifestAttestation.id, name: release.assets.manifestAttestation.name, sha256: release.assets.manifestAttestation.sha256 },
-    bundleAttestation: { assetId: release.assets.bundleAttestation.id, name: release.assets.bundleAttestation.name, sha256: release.assets.bundleAttestation.sha256 }
+    bundleAttestation: { assetId: release.assets.bundleAttestation.id, name: release.assets.bundleAttestation.name, sha256: release.assets.bundleAttestation.sha256 },
+    sourceArchiveAttestationEvidence: { assetId: release.assets.sourceArchiveAttestation.id, name: release.assets.sourceArchiveAttestation.name, sha256: release.assets.sourceArchiveAttestation.sha256 },
+    sourceInventoryAttestationEvidence: { assetId: release.assets.sourceInventoryAttestation.id, name: release.assets.sourceInventoryAttestation.name, sha256: release.assets.sourceInventoryAttestation.sha256 }
   }
 };
 const bytes = Buffer.from(JSON.stringify(receipt, null, 2) + '\n', 'utf8');
