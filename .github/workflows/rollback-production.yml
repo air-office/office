@@ -76,6 +76,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
       - name: Verify protected preparation environment
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -90,6 +94,18 @@ jobs:
           VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
           ROLLBACK_REASON: ${{ inputs.reason }}
         run: node scripts/verify-rollback-target.mjs
+      - name: Validate retained bundle before owner publication approval
+        env:
+          SOURCE_COMMIT_SHA: ${{ steps.verify_target.outputs.source_commit_sha }}
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-bundle.py \
+            --bundle release-assets/pages-bundle.zip \
+            --manifest release-assets/build-manifest.json \
+            --expected-bundle-sha256 "${{ steps.verify_target.outputs.bundle_sha256 }}" \
+            --expected-manifest-sha256 "${{ steps.verify_target.outputs.manifest_sha256 }}" \
+            --expected-source-commit "$SOURCE_COMMIT_SHA" \
+            --destination "$RUNNER_TEMP/office-pages-rollback-preflight-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - name: Require patched GitHub CLI for attestation verification
         run: |
           set -euo pipefail
@@ -118,6 +134,9 @@ jobs:
             echo "- Bundle SHA-256: ${{ steps.verify_target.outputs.bundle_sha256 }}"
             echo
             echo "Both prior immutable audit records were verified. A new owner approval is still required."
+            echo
+            echo "Verified file inventory:"
+            jq -r '.files[] | "- " + .path + " — " + (.size|tostring) + " bytes — SHA-256 " + .sha256' release-assets/build-manifest.json
           } >> "$GITHUB_STEP_SUMMARY"
 
   candidate-summary:
@@ -142,6 +161,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
       - name: Verify production environment reviewer and branch policy
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -157,6 +180,18 @@ jobs:
           VERIFICATION_RELEASE_ID: ${{ inputs.verification_release_id }}
           ROLLBACK_REASON: ${{ inputs.reason }}
         run: node scripts/verify-rollback-target.mjs
+      - name: Validate retained bundle before owner publication approval
+        env:
+          SOURCE_COMMIT_SHA: ${{ steps.verify_target.outputs.source_commit_sha }}
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-bundle.py \
+            --bundle release-assets/pages-bundle.zip \
+            --manifest release-assets/build-manifest.json \
+            --expected-bundle-sha256 "${{ steps.verify_target.outputs.bundle_sha256 }}" \
+            --expected-manifest-sha256 "${{ steps.verify_target.outputs.manifest_sha256 }}" \
+            --expected-source-commit "$SOURCE_COMMIT_SHA" \
+            --destination "$RUNNER_TEMP/office-pages-rollback-candidate-preflight-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - name: Verify retained target attestations
         env:
           GH_TOKEN: ${{ github.token }}
@@ -218,6 +253,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: 3.12.12
