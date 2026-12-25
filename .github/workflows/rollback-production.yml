@@ -273,10 +273,6 @@ jobs:
         with:
           python-version: 3.12.12
           check-latest: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: 3.12.12
-          check-latest: false
       - name: Download and verify exact rollback candidate receipt
         env:
           GITHUB_TOKEN: ${{ github.token }}
