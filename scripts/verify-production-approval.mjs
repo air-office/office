@@ -10,7 +10,7 @@ const token = process.env.GITHUB_TOKEN;
 const auditToken = process.env.AUDIT_TOKEN;
 const runId = Number(process.env.GITHUB_RUN_ID);
 const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
-const receiptPath = process.env.RECEIPT_PATH || 'candidate-receipt.json';
+const receiptPath = process.env.RECEIPT_PATH || 'candidate-receipt.json';\nconst expectedWorkflowPath = process.env.EXPECTED_WORKFLOW_PATH || '.github/workflows/production-pages.yml';\nconst prepareJobName = process.env.PREPARE_JOB_NAME || 'Prepare and stage candidate';\nconst summaryJobName = process.env.SUMMARY_JOB_NAME || 'Create candidate approval summary';\nconst publishJobName = process.env.PUBLISH_JOB_NAME || 'Publish approved Pages bundle';
 const receiptBytes = await readFile(receiptPath);
 const receipt = JSON.parse(receiptBytes.toString('utf8'));
 const receiptSha = createHash('sha256').update(receiptBytes).digest('hex');
@@ -23,7 +23,7 @@ if (!token || !auditToken || !Number.isSafeInteger(runId) || !Number.isSafeInteg
   throw new Error('Approval verification inputs or candidate receipt digest are invalid.');
 }
 if (receipt.schema !== 1 || receipt.target.repositoryId !== repoId || receipt.target.runId !== runId ||
-    receipt.target.runAttempt !== attempt || receipt.target.workflowPath !== '.github/workflows/production-pages.yml' ||
+    receipt.target.runAttempt !== attempt || receipt.target.workflowPath !== expectedWorkflowPath ||
     receipt.target.workflowSha !== process.env.GITHUB_WORKFLOW_SHA || receipt.productionEnvironment.name !== 'production' ||
     receipt.productionEnvironment.permittedOwnerUserId !== ownerId) {
   throw new Error('Candidate receipt is not bound to this exact target workflow run and production environment.');
