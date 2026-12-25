@@ -99,7 +99,7 @@ A successful push to `air-ltd/office-suite:main` produces:
 - a separate run/attempt-scoped companion inventory artifact;
 - GitHub artifact attestations for both files.
 
-The companion inventory binds every deployed path, size and SHA-256 to the site archive digest and source workflow run. The target workflow independently verifies the source run, both artifact IDs/digests, both attestations and the ZIP contents.
+The companion inventory binds every deployed path, size and SHA-256 to the site archive digest and source workflow run. The source archive and inventory artifacts are retained for 90 days so the owner has time to review and approve a candidate. Candidate receipt artifacts are also retained for 90 days; if either expires before publication, the workflow fails closed and a fresh candidate must be created. The target workflow independently verifies the source run, both artifact IDs/digests, both attestations and the ZIP contents.
 
 GitHub artifact-attestation support for the private source repository is a prerequisite. If the source plan or permissions do not support it, production remains blocked; do not silently remove the attestation requirement.
 
