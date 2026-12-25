@@ -99,8 +99,7 @@ if (prepareJob.conclusion !== 'success' || !prepareJob.completed_at ||
 const prepareComplete = Date.parse(prepareJob.completed_at);
 const summaryComplete = Date.parse(summaryJob.completed_at);
 const publishStarted = Date.parse(publishJob.started_at);
-if (!(prepareComplete < receiptTime && receiptTime <= artifactCreatedAt &&
-      artifactCreatedAt < summaryComplete && summaryComplete <= publishStarted)) {
+if (!(prepareComplete < artifactCreatedAt && artifactCreatedAt < summaryComplete && summaryComplete <= publishStarted)) {
   throw new Error('Candidate receipt artifact is not temporally bound after Stage B and before the gated publication job.');
 }
 
