@@ -518,6 +518,12 @@ jobs:
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
             --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
+      - name: Re-verify production environment policy after owner approval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: production
+          PRODUCTION_OWNER_GITHUB_ID: '81801445'
+        run: node scripts/check-environment.mjs
       - name: Verify exact owner approval and authoritative timestamp
         env:
           GITHUB_TOKEN: ${{ github.token }}
