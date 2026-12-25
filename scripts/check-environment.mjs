@@ -37,6 +37,7 @@ const result = {
   id: env.id,
   name: env.name,
   ownerReviewerId: expectedOwner,
+  reviewerType: reviewers[0].type,
   preventSelfReview: rule.prevent_self_review,
   deploymentBranchPolicy: { protected_branches: policy.protected_branches, custom_branch_policies: policy.custom_branch_policies, branches }
 };
