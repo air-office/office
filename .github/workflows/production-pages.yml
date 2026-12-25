@@ -117,11 +117,12 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location \
-            https://github.com/bitwarden/sdk/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
+            https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
             --output "$RUNNER_TEMP/bws.zip"
-          echo "a7c45f73a6e7f0b4f20f6f6a1b8c3e9e6d4f7a0d7b9c3a8e5d2f1a6b8c9d0e1f  $RUNNER_TEMP/bws.zip" | sha256sum --check -
+          echo "ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860  $RUNNER_TEMP/bws.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/bws"
           unzip -q "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
+          test -f "$RUNNER_TEMP/bws/bws"
           chmod 0755 "$RUNNER_TEMP/bws/bws"
           echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
       - name: Retrieve GitHub App private key from BWS
@@ -399,11 +400,12 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location \
-            https://github.com/bitwarden/sdk/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
+            https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
             --output "$RUNNER_TEMP/bws.zip"
-          echo "a7c45f73a6e7f0b4f20f6f6a1b8c3e9e6d4f7a0d7b9c3a8e5d2f1a6b8c9d0e1f  $RUNNER_TEMP/bws.zip" | sha256sum --check -
+          echo "ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860  $RUNNER_TEMP/bws.zip" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/bws"
           unzip -q "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
+          test -f "$RUNNER_TEMP/bws/bws"
           chmod 0755 "$RUNNER_TEMP/bws/bws"
           echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
       - name: Retrieve GitHub App private key from BWS
