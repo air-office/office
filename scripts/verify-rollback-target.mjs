@@ -120,6 +120,18 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
     priorReceipt.source?.commit !== authRecord.source?.commit ||
     priorReceipt.target?.runId !== authRecord.approval?.targetWorkflow?.runId ||
     priorReceipt.target?.runAttempt !== authRecord.approval?.targetWorkflow?.runAttempt ||
+    priorReceipt.target?.workflowId !== authRecord.approval?.targetWorkflow?.workflowId ||
+    priorReceipt.target?.workflowPath !== authRecord.approval?.targetWorkflow?.workflowPath ||
+    priorReceipt.target?.workflowRef !== authRecord.approval?.targetWorkflow?.workflowRef ||
+    priorReceipt.target?.workflowSha !== authRecord.approval?.targetWorkflow?.workflowSha ||
+    priorReceipt.productionEnvironment?.id !== authRecord.environmentPolicy?.id ||
+    priorReceipt.productionEnvironment?.name !== 'production' ||
+    priorReceipt.productionEnvironment?.permittedOwnerUserId !== authRecord.approval?.ownerUserId ||
+    priorReceipt.productionEnvironment?.reviewerConfigurationVerified !== true ||
+    priorReceipt.productionEnvironment?.mainOnlyBranchPolicyVerified !== true ||
+    priorApproval.productionEnvironment?.approvalState !== 'approved' ||
+    priorApproval.productionEnvironment?.id !== authRecord.approval?.environmentId ||
+    priorApproval.productionEnvironment?.name !== 'production' ||
     priorApproval.candidateReceipt?.artifactId !== authRecord.approval?.candidateReceiptArtifactId ||
     priorApproval.candidateReceipt?.contentSha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
     priorApproval.approvalAuditEvent?.documentId !== authRecord.approval?.auditEvent?.documentId ||
