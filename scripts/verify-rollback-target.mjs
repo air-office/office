@@ -130,10 +130,10 @@ const manifestSha = createHash('sha256').update(await readFile(path.join(release
 const bundleSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'pages-bundle.zip'))).digest('hex');
 if (manifest.targetBuild?.repository !== 'air-office/office' || manifest.targetBuild?.repositoryId !== 1511103258 ||
     manifest.targetBuild?.workflowPath !== '.github/workflows/production-pages.yml' ||
-    manifest.targetBuild?.workflowRef !== authRecord.approval?.targetWorkflow?.workflowRef ||
-    manifest.targetBuild?.workflowSha !== authRecord.approval?.targetWorkflow?.workflowSha ||
-    manifest.targetBuild?.runId !== authRecord.approval?.targetWorkflow?.runId ||
-    manifest.targetBuild?.runAttempt !== authRecord.approval?.targetWorkflow?.runAttempt ||
+    manifest.targetBuild?.workflowRef !== authRecord.targetBuild?.workflowRef ||
+    manifest.targetBuild?.workflowSha !== authRecord.targetBuild?.workflowSha ||
+    manifest.targetBuild?.runId !== authRecord.targetBuild?.runId ||
+    manifest.targetBuild?.runAttempt !== authRecord.targetBuild?.runAttempt ||
     manifest.targetBuild?.event !== 'workflow_dispatch' ||
     !/^[a-f0-9]{40}$/.test(manifest.targetBuild?.workflowSha || '') ||
     manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.repositoryId !== 1484536517 ||
