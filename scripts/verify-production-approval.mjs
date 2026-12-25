@@ -51,7 +51,7 @@ if (Number(run.repository?.id || run.repository_id) !== repoId || run.path !== r
 }
 
 const env = await get('/repos/' + repo + '/environments/production');
-if (env.id !== receipt.productionEnvironment.id || env.name !== 'production') {
+if (Number(env.id) !== receipt.productionEnvironment.id || env.name !== 'production') {
   throw new Error('Production environment identity changed after candidate approval summary.');
 }
 const approvals = await get('/repos/' + repo + '/actions/runs/' + runId + '/approvals');
@@ -116,6 +116,11 @@ const matches = events.filter(event =>
   Number(event.org_id) === orgId &&
   Number(event.workflow_run_id) === runId &&
   Number(event.actor_id) === ownerId &&
+  event.org === 'air-office' &&
+  event.repo === 'air-office/office' &&
+  event.actor_is_bot !== true &&
+  event.actor_is_agent !== true &&
+  Number(event.run_number) === Number(run.run_number) &&
   Number(event['@timestamp']) > receiptTime &&
   Number(event['@timestamp']) < publishStarted &&
   typeof event._document_id === 'string' && event._document_id.length > 0
