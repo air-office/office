@@ -9,6 +9,10 @@ const root = process.env.SOURCE_DOWNLOAD_DIR || 'source-download';
 await mkdir(root, { recursive: true });
 async function download(kind, filename) {
   const artifact = metadata.artifacts[kind];
+  const maximumBytes = kind === 'archive' ? 300 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (!Number.isSafeInteger(artifact.size) || artifact.size < 1 || artifact.size > maximumBytes) {
+    throw new Error('Refusing oversized or invalid source artifact download: ' + kind);
+  }
   const url = 'https://api.github.com/repos/air-ltd/office-suite/actions/artifacts/' + artifact.id + '/zip';
   const response = await fetch(url, { headers: {
     Accept: 'application/vnd.github+json',
@@ -18,7 +22,7 @@ async function download(kind, filename) {
   if (!response.ok) throw new Error('Artifact download failed for ' + kind + ' (' + response.status + ').');
   const bytes = Buffer.from(await response.arrayBuffer());
   const actual = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
-  if (actual !== artifact.digest) throw new Error('Downloaded GitHub artifact ZIP digest mismatch for ' + kind + '.');
+  if (actual !== artifact.digest || bytes.length !== artifact.size) throw new Error('Downloaded GitHub artifact ZIP digest or size mismatch for ' + kind + '.');
   const output = path.join(root, filename);
   await writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
   process.stdout.write('Downloaded and digest-verified ' + kind + ' artifact (' + bytes.length + ' bytes).\n');
