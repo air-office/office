@@ -5,6 +5,10 @@ const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error('GITHUB_TOKEN is missing.');
 const receipt = JSON.parse(await readFile('candidate-receipt.json', 'utf8'));
 const approval = JSON.parse(await readFile('approval-evidence.json', 'utf8'));
+const environmentPolicy = JSON.parse(await readFile('environment-metadata.json', 'utf8'));
+if (environmentPolicy.name !== 'production' || environmentPolicy.id !== approval.productionEnvironment.id || environmentPolicy.ownerReviewerId !== approval.productionEnvironment.reviewer.id || environmentPolicy.preventSelfReview !== false || environmentPolicy.deploymentBranchPolicy?.branches?.length !== 1 || environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
+  throw new Error('Production environment policy evidence differs from the verified owner approval.');
+}
 const releaseVerification = JSON.parse(await readFile('release-verification.json', 'utf8'));
 const manifest = JSON.parse(await readFile('release-assets/build-manifest.json', 'utf8'));
 const immutablePolicy = JSON.parse(await readFile('immutable-release-policy.json', 'utf8'));
@@ -87,6 +91,7 @@ const record = {
       inventory: { verified: true, subjectSha256: manifest.sourceArtifacts.companionInventory.inventorySha256, stageBVerificationAsset: receipt.pagesRelease.sourceInventoryAttestationEvidence, evidenceFile: 'source-inventory-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-inventory-attestation-verification.json')).digest('hex') }
     }
   },
+  environmentPolicy,
   approval: {
     decision: 'approved',
     ownerUserId: approval.productionEnvironment.reviewer.id,
