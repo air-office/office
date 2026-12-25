@@ -84,6 +84,7 @@ const record = {
       bundle: { verified: true, evidenceFile: 'target-bundle-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('target-bundle-attestation-verification.json')).digest('hex') }
     }
   },
+  targetBuild: manifest.targetBuild,
   source: {
     repository: receipt.source.repository,
     repositoryId: receipt.source.repositoryId,
