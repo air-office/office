@@ -57,7 +57,7 @@ for (const [key, item] of Object.entries(expected)) {
   if (sha !== item.sha256 || bytes.length !== asset.size) throw new Error('Release asset byte digest/size mismatch: ' + key);
   if (asset.digest && asset.digest !== 'sha256:' + sha) throw new Error('GitHub release asset digest differs: ' + key);
   const file = path.join(outDir, item.name);
-  await writeFile(file, bytes, { flag: 'w', mode: '0o600' });
+  await writeFile(file, bytes, { flag: 'w', mode: 0o600 });
   verified[key] = { id: asset.id, name: asset.name, size: bytes.length, sha256: sha, path: file };
 }
 const result = {
