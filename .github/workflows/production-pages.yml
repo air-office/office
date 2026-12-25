@@ -500,6 +500,8 @@ jobs:
           SOURCE_INVENTORY_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.source_inventory_attestation_asset_id }}
           SOURCE_INVENTORY_ATTESTATION_SHA256: ${{ needs.prepare.outputs.source_inventory_attestation_sha256 }}
         run: node scripts/verify-draft-release.mjs
+      - name: Cross-check source inventory against approved manifest and receipt
+        run: node scripts/verify-source-inventory.mjs
       - name: Verify target manifest attestation again
         env:
           GH_TOKEN: ${{ github.token }}
