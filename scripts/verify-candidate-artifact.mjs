@@ -23,5 +23,6 @@ if (artifact.digest !== digest || !artifact.created_at || Number(artifact.workfl
 await appendFile(process.env.GITHUB_OUTPUT,
   'receipt_artifact_id=' + artifact.id + '\n' +
   'receipt_artifact_digest=' + artifact.digest + '\n' +
-  'receipt_artifact_name=' + artifact.name + '\n' +\n  'receipt_artifact_created_at=' + artifact.created_at + '\n');
+  'receipt_artifact_name=' + artifact.name + '\n' +
+  'receipt_artifact_created_at=' + artifact.created_at + '\n');
 process.stdout.write('Verified unique candidate receipt artifact ' + artifact.id + ' and digest.\n');
