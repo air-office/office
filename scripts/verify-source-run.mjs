@@ -51,7 +51,7 @@ function exactArtifact(kind) {
 const metadata = {
   source: {
     repository: sourceRepo, repositoryId: repoId, runId: Number(runId), runAttempt: attempt,
-    workflowId: run.workflow_id, workflowPath: run.path, workflowRef: run.path + '@refs/heads/main',
+    workflowId: run.workflow_id, workflowPath: run.path, workflowRef: 'air-ltd/office-suite/' + run.path + '@refs/heads/main',
     workflowSha: run.head_sha, ref: 'refs/heads/main', commit: run.head_sha,
     event: run.event, conclusion: run.conclusion, createdAt: run.created_at, updatedAt: run.updated_at
   },
