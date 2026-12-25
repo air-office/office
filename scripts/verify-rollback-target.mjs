@@ -1,0 +1,132 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const token = process.env.GITHUB_TOKEN;
+const pagesReleaseId = Number(process.env.PAGES_RELEASE_ID);
+const authorisationReleaseId = Number(process.env.AUTHORISATION_RELEASE_ID);
+const verificationReleaseId = Number(process.env.VERIFICATION_RELEASE_ID);
+const reason = (process.env.ROLLBACK_REASON || '').trim();
+if (!token || !Number.isSafeInteger(pagesReleaseId) || !Number.isSafeInteger(authorisationReleaseId) ||
+    !Number.isSafeInteger(verificationReleaseId) || reason.length < 10 || reason.length > 500 ||
+    /[\x00-\x1f\x7f]/.test(reason)) {
+  throw new Error('Rollback requires three exact release IDs and a 10–500 character reason.');
+}
+const api = 'https://api.github.com';
+async function request(url, accept = 'application/vnd.github+json') {
+  const response = await fetch(url, { headers: {
+    Accept: accept,
+    Authorization: 'Bearer ' + token,
+    'X-GitHub-Api-Version': '2026-03-10'
+  }, redirect: 'follow' });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error('Rollback target API request failed (' + response.status + '): ' + body.slice(0, 1200));
+  }
+  return response;
+}
+async function getRelease(id) {
+  const response = await request(api + '/repos/air-office/office/releases/' + id);
+  const release = await response.json();
+  if (release.id !== id || release.draft !== false || release.immutable !== true || release.target_commitish !== 'main') {
+    throw new Error('Rollback target release is not the exact immutable main-targeted release: ' + id);
+  }
+  return release;
+}
+async function getAssets(id) {
+  const response = await request(api + '/repos/air-office/office/releases/' + id + '/assets?per_page=100');
+  return await response.json();
+}
+async function downloadAsset(asset, output) {
+  if (!asset || !Number.isSafeInteger(asset.id) || asset.state !== 'uploaded') throw new Error('Rollback release asset metadata is invalid.');
+  const response = await request(api + '/repos/air-office/office/releases/assets/' + asset.id, 'application/octet-stream');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  if (bytes.length !== asset.size || (asset.digest && asset.digest !== 'sha256:' + sha)) throw new Error('Rollback evidence asset bytes do not match GitHub metadata: ' + asset.name);
+  if (output) await writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
+  return { id: asset.id, name: asset.name, size: bytes.length, sha256: sha, bytes };
+}
+const [pagesRelease, authorisationRelease, verificationRelease] = await Promise.all([
+  getRelease(pagesReleaseId), getRelease(authorisationReleaseId), getRelease(verificationReleaseId)
+]);
+const [pagesAssets, authorisationAssets, verificationAssets] = await Promise.all([
+  getAssets(pagesReleaseId), getAssets(authorisationReleaseId), getAssets(verificationReleaseId)
+]);
+const authAsset = (authorisationAssets || []).filter(asset => asset.name === 'release-authorisation.json');
+const verificationAsset = (verificationAssets || []).filter(asset => asset.name === 'deployment-verification.json');
+if (authAsset.length !== 1 || verificationAsset.length !== 1) throw new Error('Prior audit releases do not contain exactly one canonical record asset.');
+const authDownloaded = await downloadAsset(authAsset[0], 'prior-release-authorisation.json');
+const verificationDownloaded = await downloadAsset(verificationAsset[0], 'prior-deployment-verification.json');
+const authRecord = JSON.parse(authDownloaded.bytes.toString('utf8'));
+const verificationRecord = JSON.parse(verificationDownloaded.bytes.toString('utf8'));
+if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
+    authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
+    authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved') {
+  throw new Error('Prior release-authorisation record does not authorise this exact immutable Pages bundle.');
+}
+if (verificationRecord.recordReleaseId !== verificationReleaseId || verificationRecord.recordTag !== verificationRelease.tag ||
+    verificationRecord.verification?.result !== 'success' || verificationRecord.verification?.success !== true ||
+    verificationRecord.pagesBundle?.releaseId !== pagesReleaseId ||
+    verificationRecord.authorisationRecord?.releaseId !== authorisationReleaseId ||
+    verificationRecord.authorisationRecord?.assetId !== authAsset[0].id ||
+    verificationRecord.authorisationRecord?.assetSha256 !== authDownloaded.sha256 ||
+    !verificationRecord.publication?.deployment?.id ||
+    verificationRecord.publication?.deployment?.status !== 'success') {
+  throw new Error('Prior deployment verification record is not a successful verification of this exact authorisation and Pages bundle.');
+}
+const evidenceAssets = authRecord.pagesRelease.immutableReleaseEvidence?.assets;
+if (!Array.isArray(evidenceAssets) || evidenceAssets.length !== 6) throw new Error('Authorisation record does not bind the complete six-asset Pages bundle.');
+if (pagesRelease.id !== authRecord.pagesRelease.releaseId || pagesRelease.tag_name !== authRecord.pagesRelease.tag) {
+  throw new Error('Pages release identity differs from prior authorisation evidence.');
+}
+if ((pagesAssets || []).length !== 6) throw new Error('Immutable Pages release does not contain exactly six expected assets.');
+const releaseDir = 'release-assets';
+await mkdir(releaseDir, { recursive: true });
+const verifiedAssets = [];
+for (const expected of evidenceAssets) {
+  const matches = pagesAssets.filter(asset => asset.id === expected.id && asset.name === expected.name && asset.state === 'uploaded');
+  if (matches.length !== 1) throw new Error('Pages release asset identity changed: ' + expected.name);
+  const downloaded = await downloadAsset(matches[0], path.join(releaseDir, expected.name));
+  if (downloaded.sha256 !== expected.sha256 || downloaded.size !== expected.size) throw new Error('Pages release asset differs from immutable authorisation evidence: ' + expected.name);
+  verifiedAssets.push({id:downloaded.id,name:downloaded.name,size:downloaded.size,sha256:downloaded.sha256});
+}
+const manifest = JSON.parse(await readFile(path.join(releaseDir, 'build-manifest.json'), 'utf8'));
+const manifestSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'build-manifest.json'))).digest('hex');
+const bundleSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'pages-bundle.zip'))).digest('hex');
+if (manifestSha !== authRecord.pagesRelease.manifest.sha256 || bundleSha !== authRecord.pagesRelease.bundle.sha256 ||
+    manifest.source.commit !== authRecord.source.commit ||
+    verificationRecord.pagesBundle.manifestSha256 !== manifestSha ||
+    verificationRecord.pagesBundle.bundleSha256 !== bundleSha) {
+  throw new Error('Pages bundle, manifest or source commit differs from prior immutable audit records.');
+}
+const byName = name => {
+  const item = verifiedAssets.find(asset => asset.name === name);
+  if (!item) throw new Error('Required immutable Pages asset missing: ' + name);
+  return { assetId: item.id, name: item.name, sha256: item.sha256 };
+};
+const releaseVerification = {
+  release: { id: pagesRelease.id, tag: pagesRelease.tag_name, draft: false, targetCommitish: pagesRelease.target_commitish },
+  source: { runId: manifest.source.runId, runAttempt: manifest.source.runAttempt, commit: manifest.source.commit },
+  assets: {
+    bundle: { ...byName('pages-bundle.zip'), path: path.join(releaseDir, 'pages-bundle.zip') },
+    manifest: { ...byName('build-manifest.json'), path: path.join(releaseDir, 'build-manifest.json') },
+    bundleAttestation: { ...byName('bundle-attestation.json'), path: path.join(releaseDir, 'bundle-attestation.json') },
+    manifestAttestation: { ...byName('manifest-attestation.json'), path: path.join(releaseDir, 'manifest-attestation.json') },
+    sourceArchiveAttestation: { ...byName('source-archive-attestation-verification.json'), path: path.join(releaseDir, 'source-archive-attestation-verification.json') },
+    sourceInventoryAttestation: { ...byName('source-inventory-attestation-verification.json'), path: path.join(releaseDir, 'source-inventory-attestation-verification.json') }
+  }
+};
+await writeFile('release-verification.json', JSON.stringify(releaseVerification, null, 2) + '\n');
+const published = { id: pagesRelease.id, tag: pagesRelease.tag_name, immutable: true, targetCommitish: pagesRelease.target_commitish, verifiedAt: new Date().toISOString(), assets: verifiedAssets };
+await writeFile('published-pages-release.json', JSON.stringify(published, null, 2) + '\n');
+const target = {
+  operation: 'rollback',
+  reason,
+  pagesRelease: { id: pagesRelease.id, tag: pagesRelease.tag_name, immutable: true, manifestSha256: manifestSha, bundleSha256: bundleSha, sourceCommit: manifest.source.commit },
+  priorAuthorisation: { releaseId: authorisationRelease.id, tag: authorisationRelease.tag_name, assetId: authAsset[0].id, assetSha256: authDownloaded.sha256 },
+  priorDeploymentVerification: { releaseId: verificationRelease.id, tag: verificationRelease.tag_name, assetId: verificationAsset[0].id, assetSha256: verificationDownloaded.sha256 },
+  source: manifest.source,
+  verifiedAt: new Date().toISOString()
+};
+await writeFile('rollback-target.json', JSON.stringify(target, null, 2) + '\n');
+process.stdout.write('Verified known-good immutable Pages bundle and both linked audit records for rollback.\n');
