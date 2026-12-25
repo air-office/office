@@ -136,7 +136,9 @@ const record = {
     urls: checked,
     success: failures.length === 0,
     result: failures.length === 0 ? 'success' : 'failure',
-    failures
+    failures,
+    incidentReference: null,
+    remediationDisposition: failures.length === 0 ? 'not-required' : 'owner-review-required'
   }
 };
 await writeFile('deployment-verification.json', JSON.stringify(record, null, 2) + '\n', { flag: 'w', mode: 0o600 });
