@@ -13,7 +13,7 @@ async function download(kind, filename) {
   const response = await fetch(url, { headers: {
     Accept: 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2026-03-10'
   }, redirect: 'follow' });
   if (!response.ok) throw new Error('Artifact download failed for ' + kind + ' (' + response.status + ').');
   const bytes = Buffer.from(await response.arrayBuffer());
