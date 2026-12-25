@@ -140,6 +140,29 @@ if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.rep
     verificationRecord.pagesBundle.bundleSha256 !== bundleSha) {
   throw new Error('Pages bundle, manifest or source commit differs from prior immutable audit records.');
 }
+const expectedOrigin = 'https://air-office.github.io/office/';
+const verificationUrls = verificationRecord.verification?.urls;
+if (verificationRecord.publication?.origin !== expectedOrigin ||
+    String(verificationRecord.publication?.pageUrl || '').replace(/\\/$/, '') !== expectedOrigin.replace(/\\/$/, '') ||
+    !Array.isArray(verificationUrls) || verificationUrls.length !== manifest.files.length ||
+    !Array.isArray(verificationRecord.verification?.failures) || verificationRecord.verification.failures.length !== 0 ||
+    verificationRecord.targetWorkflow?.repository !== 'air-office/office' ||
+    !/^\\d+$/.test(String(verificationRecord.targetWorkflow?.runId || '')) ||
+    !/^\\d+$/.test(String(verificationRecord.targetWorkflow?.runAttempt || '')) ||
+    !/^[a-f0-9]{40}$/.test(verificationRecord.targetWorkflow?.workflowSha || '') ||
+    !String(verificationRecord.targetWorkflow?.workflowRef || '').match(/\\.github\\/workflows\\/(production-pages|rollback-production)\\.yml@refs\\/heads\\/main$/) ||
+    verificationRecord.publication?.deployment?.environment !== 'github-pages' ||
+    verificationRecord.publication?.deployment?.sha !== verificationRecord.targetWorkflow.workflowSha ||
+    !['main', 'refs/heads/main'].includes(verificationRecord.publication?.deployment?.ref)) {
+  throw new Error('Prior deployment verification does not prove a successful publication to the reserved production origin.');
+}
+for (const expected of manifest.files) {
+  const url = expectedOrigin + expected.path;
+  const matches = verificationUrls.filter(item => item.url === url);
+  if (matches.length !== 1 || matches[0].status !== 200 || matches[0].size !== expected.size || matches[0].sha256 !== expected.sha256) {
+    throw new Error('Prior deployment verification did not prove exact live bytes for ' + expected.path);
+  }
+}
 const byName = name => {
   const item = verifiedAssets.find(asset => asset.name === name);
   if (!item) throw new Error('Required immutable Pages asset missing: ' + name);
