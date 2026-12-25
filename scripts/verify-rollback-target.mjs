@@ -145,6 +145,9 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
     priorApproval.approvalAuditEvent?.actorId !== authRecord.approval?.auditEvent?.actorId ||
     priorApproval.approvalAuditEvent?.timestamp !== authRecord.approval?.auditEvent?.timestamp ||
     priorApproval.approvalAuditEvent?.timestampUtc !== authRecord.approval?.auditEvent?.timestampUtc ||
+    priorApproval.verification?.result !== 'verified' ||
+    Number(priorApproval.approvalAuditEvent?.timestampEpochMs) <= Date.parse(priorApproval.candidateReceipt?.createdAt || '') ||
+    Number(priorApproval.approvalAuditEvent?.timestampEpochMs) >= Date.parse(priorApproval.verification?.auditMatchWindowEnd || '') ||
     priorApproval.productionEnvironment?.reviewer?.id !== authRecord.approval?.ownerUserId) {
   throw new Error('Prior candidate receipt, approval evidence or immutable policy differs from the authorisation record.');
 }
