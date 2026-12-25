@@ -122,7 +122,11 @@ def parse_eocd(data: bytes) -> tuple[int, int, int]:
         _, _, disk64, cd_disk64, disk_entries64, total64, size64, offset64 = struct.unpack_from("<4sQ2L4Q", data, zip64_offset)
         if disk64 != 0 or cd_disk64 != 0 or disk_entries64 != total64:
             fail("Multi-disk ZIP64 archives are not supported.")
+        if int(offset64) + int(size64) != zip64_offset:
+            fail("Unexpected gap or trailing data between ZIP64 central directory and EOCD.")
         return int(offset64), int(size64), int(total64)
+    if int(cd_offset) + int(cd_size) != pos:
+        fail("Unexpected gap or trailing data between central directory and EOCD.")
     return int(cd_offset), int(cd_size), int(total_entries)
 
 def validate_archive_layout(data: bytes, zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo]) -> None:
@@ -162,8 +166,8 @@ def validate_archive_layout(data: bytes, zf: zipfile.ZipFile, infos: list[zipfil
             fail("Central-directory ZIP64 sizes or offsets disagree with parsed metadata.")
         if crc != info.CRC or method != info.compress_type or flags != info.flag_bits:
             fail("Central-directory metadata disagrees with parsed entry.")
-        if flags & (0x0001 | 0x0040 | 0x2000):
-            fail("Encrypted or masked ZIP entries are not permitted.")
+        if flags & ~(0x0800 | 0x0008):
+            fail("Unsupported ZIP general-purpose flags are not permitted.")
         if method not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
             fail("Only stored and deflate ZIP compression are permitted.")
         if info.comment:
