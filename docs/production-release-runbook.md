@@ -132,6 +132,16 @@ The rollback workflow is implemented in `.github/workflows/rollback-production.y
 6. Approve the `production` gate. This is a new decision; the original publication approval is not reused.
 7. The workflow deploys the exact retained bundle without rebuilding, verifies the live site, and creates new immutable rollback authorisation and deployment-verification records.
 
-## 5. Known platform limitation
+## 5. Known platform limitation and browser-origin checks
 
 GitHub Pages does not provide arbitrary response-header configuration for this deployment. The application must retain its documented browser-origin compensating controls and meta CSP, and the live origin must be tested. A meta CSP cannot replace response-header-only protections such as `frame-ancestors`; do not claim that it does.
+
+Before the first production release, perform and record these browser checks on the real production origin:
+
+- **Top-level-only guard:** embed the production URL in a test page, including an iframe with a restrictive sandbox. Confirm the app attempts to escape framing and, if navigation is blocked, replaces the application UI with a non-interactive warning before any local-folder operation can initialise. This is a compensating control, not an equivalent to `frame-ancestors`.
+- **diagrams.net exception:** confirm the editor is loaded only in the cross-origin iframe at `https://embed.diagrams.net`, with sandbox `allow-scripts allow-same-origin allow-forms`. Confirm the parent validates both message origin and source and rejects oversized/non-string payloads. Exercise load, save, export and close. Do not grant top navigation, popups or downloads to make the integration work without a separately reviewed need.
+- **Consent and data flow:** confirm diagram content is not sent to diagrams.net before the explicit consent prompt is accepted, and that the UI makes the third-party data transfer clear.
+- **Local-folder resource limits:** verify the versioned limits (depth 32, 10,000 entries, 25 MiB per file) fail clearly and do not present a partial workspace when exceeded. Run the provider and frame-guard automated tests against the exact source commit being released.
+- **Content rendering:** verify Markdown preview sanitisation and confirm imported SVG is displayed only as an image, never injected as inline markup.
+
+The diagrams.net iframe is an explicit third-party executable-content exception in a separate origin; it is not a third-party script loaded into the Office Suite origin. Retain that distinction in security documentation and release evidence.
