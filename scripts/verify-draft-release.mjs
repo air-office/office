@@ -43,7 +43,7 @@ if (release.id !== releaseId || release.tag_name !== releaseTag || release.draft
 }
 const assetsResponse = await request(api + '/repos/air-office/office/releases/' + releaseId + '/assets?per_page=100');
 const assets = await assetsResponse.json();
-if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release must contain exactly four expected assets.');
+if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release must contain exactly six expected assets.');
 const outDir = process.env.RELEASE_ASSET_DIR || 'release-assets';
 await mkdir(outDir, { recursive: true });
 const verified = {};
