@@ -9,7 +9,7 @@ const started = new Date();
 const failures = [];
 const checked = [];
 let deployment = null;
-let successfulStatus = null;
+let latestStatus = null;
 let jobStartedAt = null;
 
 async function apiGet(path) {
@@ -66,8 +66,8 @@ try {
   } else {
     deployment = matches[0];
     const statuses = await apiGet('/repos/air-office/office/deployments/' + deployment.id + '/statuses?per_page=100');
-    successfulStatus = (statuses || []).filter(item => item.state === 'success').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
-    if (!successfulStatus) failures.push('GitHub Pages deployment has no successful deployment status.');
+    latestStatus = (statuses || []).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+    if (!latestStatus || latestStatus.state !== 'success') failures.push('Latest GitHub Pages deployment status is not successful.');
   }
 
   const pageUrl = process.env.DEPLOY_PAGE_URL || '';
