@@ -35,7 +35,7 @@ async function get(path, auth = token) {
   const response = await fetch(api + path, { headers: {
     Accept: 'application/vnd.github+json',
     Authorization: 'Bearer ' + auth,
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2026-03-10'
   }});
   const body = await response.text();
   if (!response.ok) throw new Error('GitHub approval verification API failed (' + response.status + '): ' + body.slice(0, 1200));
@@ -99,7 +99,7 @@ while (nextUrl) {
   const response = await fetch(nextUrl, { headers: {
     Accept: 'application/vnd.github+json',
     Authorization: 'Bearer ' + auditToken,
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2026-03-10'
   }});
   const body = await response.text();
   if (!response.ok) throw new Error('Organisation audit-log request failed (' + response.status + '): ' + body.slice(0, 1200));
