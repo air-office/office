@@ -119,9 +119,7 @@ const record = {
   },
   immutableReleasePolicy: immutablePolicy
 };
-const recordBytes = Buffer.from(JSON.stringify(record, null, 2) + '\n');
-const assets = [
-  { name: 'release-authorisation.json', bytes: recordBytes, type: 'application/json' },
+const evidenceFiles = [
   { name: 'candidate-receipt.json', bytes: await readFile('candidate-receipt.json'), type: 'application/json' },
   { name: 'approval-evidence.json', bytes: await readFile('approval-evidence.json'), type: 'application/json' },
   { name: 'source-archive-attestation-verification.json', bytes: await readFile('source-archive-attestation-verification.json'), type: 'application/json' },
@@ -130,13 +128,52 @@ const assets = [
   { name: 'target-manifest-attestation-verification.json', bytes: await readFile('target-manifest-attestation-verification.json'), type: 'application/json' },
   { name: 'immutable-release-policy.json', bytes: await readFile('immutable-release-policy.json'), type: 'application/json' }
 ];
+const candidateReceiptSha256 = createHash('sha256').update(evidenceFiles[0].bytes).digest('hex');
+const approvalEvidenceSha256 = createHash('sha256').update(evidenceFiles[1].bytes).digest('hex');
+const immutablePolicySha256 = createHash('sha256').update(evidenceFiles[6].bytes).digest('hex');
+if (approval.candidateReceipt.contentSha256 !== candidateReceiptSha256) {
+  throw new Error('Candidate receipt content digest differs from verified approval evidence.');
+}
+record.approval.candidateReceiptContentSha256 = candidateReceiptSha256;
+record.approvalEvidenceSha256 = approvalEvidenceSha256;
+record.immutableReleasePolicySha256 = immutablePolicySha256;
+
 const uploadBase = draft.upload_url.split('{')[0];
-for (const asset of assets) {
-  await request(uploadBase + '?name=' + encodeURIComponent(asset.name), {
+const evidenceAssetRecords = [];
+for (const asset of evidenceFiles) {
+  const expectedSha256 = createHash('sha256').update(asset.bytes).digest('hex');
+  const uploaded = await request(uploadBase + '?name=' + encodeURIComponent(asset.name), {
     method: 'POST',
     headers: { 'Content-Type': asset.type, 'Content-Length': String(asset.bytes.length) },
     body: asset.bytes
   });
+  if (!uploaded.id || uploaded.name !== asset.name || uploaded.state !== 'uploaded' || uploaded.size !== asset.bytes.length) {
+    throw new Error('Evidence asset upload metadata is invalid: ' + asset.name);
+  }
+  const response = await fetch(api + '/repos/air-office/office/releases/assets/' + uploaded.id, {
+    headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
+    redirect: 'follow'
+  });
+  if (!response.ok) throw new Error('Cannot re-fetch uploaded authorisation evidence asset: ' + asset.name);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  if (sha256 !== expectedSha256 || bytes.length !== asset.bytes.length) {
+    throw new Error('Uploaded authorisation evidence bytes differ: ' + asset.name);
+  }
+  evidenceAssetRecords.push({ id: uploaded.id, name: asset.name, size: bytes.length, sha256 });
+}
+record.evidenceAssets = evidenceAssetRecords;
+
+const recordBytes = Buffer.from(JSON.stringify(record, null, 2) + '\n');
+const recordDigest = createHash('sha256').update(recordBytes).digest('hex');
+const recordUpload = await request(uploadBase + '?name=release-authorisation.json', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'Content-Length': String(recordBytes.length) },
+  body: recordBytes
+});
+if (!recordUpload.id || recordUpload.name !== 'release-authorisation.json' ||
+    recordUpload.state !== 'uploaded' || recordUpload.size !== recordBytes.length) {
+  throw new Error('Release authorisation record asset upload metadata is invalid.');
 }
 const published = await request(api + '/repos/air-office/office/releases/' + draft.id, {
   method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -146,18 +183,34 @@ if (published.draft !== false || published.immutable !== true || published.id !=
   throw new Error('Authorisation record release did not become immutable; deployment must not proceed.');
 }
 const publishedAssets = await request(api + '/repos/air-office/office/releases/' + draft.id + '/assets?per_page=100');
-if (!Array.isArray(publishedAssets) || publishedAssets.length !== assets.length) throw new Error('Authorisation release asset inventory is incomplete.');
-const recordAsset = publishedAssets.find(asset => asset.name === 'release-authorisation.json');
-if (!recordAsset) throw new Error('Authorisation record asset is missing after publication.');
-const recordDigest = createHash('sha256').update(recordBytes).digest('hex');
-const checkResponse = await fetch(api + '/repos/air-office/office/releases/assets/' + recordAsset.id, {
-  headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
-  redirect: 'follow'
-});
-if (!checkResponse.ok) throw new Error('Cannot re-fetch published authorisation record asset.');
-const checkBytes = Buffer.from(await checkResponse.arrayBuffer());
-if (createHash('sha256').update(checkBytes).digest('hex') !== recordDigest) throw new Error('Published authorisation record bytes failed digest verification.');
-await (await import('node:fs/promises')).writeFile('authorisation-release.json', JSON.stringify({releaseId: draft.id, tag, assetId: recordAsset.id, assetSha256: recordDigest, immutable: true}, null, 2) + '\n');
+if (!Array.isArray(publishedAssets) || publishedAssets.length !== evidenceFiles.length + 1) {
+  throw new Error('Authorisation release asset inventory is incomplete.');
+}
+const expectedAssets = [
+  ...evidenceAssetRecords,
+  { id: recordUpload.id, name: 'release-authorisation.json', size: recordBytes.length, sha256: recordDigest }
+];
+for (const expected of expectedAssets) {
+  const matches = publishedAssets.filter(asset => asset.id === expected.id && asset.name === expected.name && asset.state === 'uploaded');
+  if (matches.length !== 1 || matches[0].size !== expected.size ||
+      (matches[0].digest && matches[0].digest !== 'sha256:' + expected.sha256)) {
+    throw new Error('Published immutable authorisation asset metadata changed: ' + expected.name);
+  }
+  const response = await fetch(api + '/repos/air-office/office/releases/assets/' + expected.id, {
+    headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
+    redirect: 'follow'
+  });
+  if (!response.ok) throw new Error('Cannot re-fetch immutable authorisation asset: ' + expected.name);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  if (sha256 !== expected.sha256 || bytes.length !== expected.size) {
+    throw new Error('Published immutable authorisation asset bytes failed digest verification: ' + expected.name);
+  }
+}
+await (await import('node:fs/promises')).writeFile('authorisation-release.json', JSON.stringify({
+  releaseId: draft.id, tag, assetId: recordUpload.id, assetSha256: recordDigest,
+  immutable: true, evidenceAssets: evidenceAssetRecords
+}, null, 2) + '\n');
 await appendFile(process.env.GITHUB_OUTPUT,
   'authorisation_release_id=' + draft.id + '\n' +
   'authorisation_release_tag=' + tag + '\n' +
