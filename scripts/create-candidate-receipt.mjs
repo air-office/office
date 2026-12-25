@@ -31,7 +31,7 @@ if (Number(run.repository?.id || run.repository_id) !== 1511103258 ||
 }
 const release = JSON.parse(await readFile('release-verification.json', 'utf8'));
 const environment = JSON.parse(await readFile('environment-metadata.json', 'utf8'));
-const sourceMeta = JSON.parse(await readFile('source-metadata.json', 'utf8'));
+const sourceMeta = {\n  workflowId: Number(process.env.SOURCE_WORKFLOW_ID),\n  workflowPath: process.env.SOURCE_WORKFLOW_PATH,\n  workflowRef: process.env.SOURCE_WORKFLOW_REF,\n  workflowSha: process.env.SOURCE_WORKFLOW_SHA,\n  archive: { id: Number(process.env.ARCHIVE_ARTIFACT_ID), name: process.env.ARCHIVE_ARTIFACT_NAME, digest: process.env.ARCHIVE_ARTIFACT_DIGEST },\n  inventory: { id: Number(process.env.INVENTORY_ARTIFACT_ID), name: process.env.INVENTORY_ARTIFACT_NAME, digest: process.env.INVENTORY_ARTIFACT_DIGEST }\n};
 if (release.release.draft !== true || release.source.runId !== sourceRunId ||
     release.source.runAttempt !== sourceAttempt || release.source.commit !== sourceSha ||
     environment.name !== 'production' || environment.ownerReviewerId !== ownerId) {
