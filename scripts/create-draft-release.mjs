@@ -51,7 +51,9 @@ const files = [
   { name: 'pages-bundle.zip', file: 'dist/production/pages-bundle.zip', contentType: 'application/zip' },
   { name: 'build-manifest.json', file: 'dist/production/build-manifest.json', contentType: 'application/json' },
   { name: 'bundle-attestation.json', file: process.env.BUNDLE_ATTESTATION_PATH, contentType: 'application/json' },
-  { name: 'manifest-attestation.json', file: process.env.MANIFEST_ATTESTATION_PATH, contentType: 'application/json' }
+  { name: 'manifest-attestation.json', file: process.env.MANIFEST_ATTESTATION_PATH, contentType: 'application/json' },
+  { name: 'source-archive-attestation-verification.json', file: 'source-archive-attestation-verification.json', contentType: 'application/json' },
+  { name: 'source-inventory-attestation-verification.json', file: 'source-inventory-attestation-verification.json', contentType: 'application/json' }
 ];
 const expected = {
   'pages-bundle.zip': bundleMeta.bundleSha256,
@@ -70,7 +72,7 @@ for (const item of files) {
   });
 }
 const assets = await request(api + '/repos/air-office/office/releases/' + release.id + '/assets?per_page=100');
-if (!Array.isArray(assets) || assets.length !== 4) throw new Error('Draft release does not contain exactly four uploaded assets.');
+if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release does not contain exactly four uploaded assets.');
 const result = {};
 for (const item of files) {
   const matches = assets.filter(asset => asset.name === item.name && asset.state === 'uploaded');
@@ -119,7 +121,11 @@ const values = {
   bundle_attestation_asset_id: result['bundle-attestation.json'].id,
   bundle_attestation_sha256: result['bundle-attestation.json'].sha256,
   manifest_attestation_asset_id: result['manifest-attestation.json'].id,
-  manifest_attestation_sha256: result['manifest-attestation.json'].sha256
+  manifest_attestation_sha256: result['manifest-attestation.json'].sha256,
+  source_archive_attestation_asset_id: result['source-archive-attestation-verification.json'].id,
+  source_archive_attestation_sha256: result['source-archive-attestation-verification.json'].sha256,
+  source_inventory_attestation_asset_id: result['source-inventory-attestation-verification.json'].id,
+  source_inventory_attestation_sha256: result['source-inventory-attestation-verification.json'].sha256
 };
 for (const [key, value] of Object.entries(values)) await appendFile(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
 process.stdout.write('Created and byte-verified draft Pages release ' + release.id + ' (' + tag + ').\n');
