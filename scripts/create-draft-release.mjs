@@ -72,7 +72,7 @@ for (const item of files) {
   });
 }
 const assets = await request(api + '/repos/air-office/office/releases/' + release.id + '/assets?per_page=100');
-if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release does not contain exactly four uploaded assets.');
+if (!Array.isArray(assets) || assets.length !== 6) throw new Error('Draft release does not contain exactly six uploaded assets.');
 const result = {};
 for (const item of files) {
   const matches = assets.filter(asset => asset.name === item.name && asset.state === 'uploaded');
