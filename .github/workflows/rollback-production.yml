@@ -379,11 +379,6 @@ jobs:
           set -euo pipefail
           cp release-assets/source-archive-attestation-verification.json source-archive-attestation-verification.json
           cp release-assets/source-inventory-attestation-verification.json source-inventory-attestation-verification.json
-      - name: Create new immutable rollback authorisation record
-        id: authorisation
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/create-release-authorisation.mjs
       - name: Validate immutable Pages bundle and extract deployment files
         env:
           SOURCE_COMMIT_SHA: ${{ steps.verify_target.outputs.source_commit_sha }}
@@ -396,6 +391,11 @@ jobs:
             --expected-manifest-sha256 "${{ steps.verify_target.outputs.manifest_sha256 }}" \
             --expected-source-commit "$SOURCE_COMMIT_SHA" \
             --destination "$RUNNER_TEMP/office-pages-rollback-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Create new immutable rollback authorisation record
+        id: authorisation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-release-authorisation.mjs
       - name: Upload exact restored static site to GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
