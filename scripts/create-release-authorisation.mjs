@@ -113,6 +113,7 @@ const record = {
     candidateReceiptArtifactId: approval.candidateReceipt.artifactId,
     candidateReceiptArtifactDigest: approval.candidateReceipt.artifactDigest,
     candidateReceiptContentSha256: approval.candidateReceipt.contentSha256,
+    candidateReceiptCreatedAt: approval.candidateReceipt.createdAt,
     targetWorkflow: approval.targetWorkflow,
     approvalsApi: { state: approval.productionEnvironment.approvalState, reviewerId: approval.productionEnvironment.reviewer.id },
     auditEvent: approval.approvalAuditEvent
