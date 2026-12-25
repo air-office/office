@@ -62,8 +62,10 @@ if (source.repository !== 'air-ltd/office-suite' || source.repositoryId !== 1484
   throw new Error('Candidate manifest source provenance does not match the independently verified source run and artifacts.');
 }
 if (targetBuild.repository !== 'air-office/office' || targetBuild.repositoryId !== 1511103258 ||
-    !String(targetBuild.workflowRef || '').endsWith(run.path + '@refs/heads/main') ||
-    targetBuild.workflowSha !== run.head_sha || targetBuild.runId !== runId || targetBuild.runAttempt !== attempt) {
+    targetBuild.workflowId !== run.workflow_id || targetBuild.workflowPath !== run.path ||
+    targetBuild.workflowRef !== process.env.GITHUB_WORKFLOW_REF ||
+    targetBuild.workflowSha !== run.head_sha || targetBuild.runId !== runId ||
+    targetBuild.runAttempt !== attempt || targetBuild.event !== 'workflow_dispatch') {
   throw new Error('Candidate manifest target-build provenance does not match this exact trusted workflow run.');
 }
 const receipt = {
