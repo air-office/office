@@ -98,14 +98,15 @@ jobs:
       - name: Verify retained manifest and bundle attestations
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_WORKFLOW_SHA: ${{ steps.verify_target.outputs.target_workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify release-assets/build-manifest.json --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
       - name: Summarise verified rollback candidate
         run: |
           {
@@ -148,6 +149,7 @@ jobs:
           PRODUCTION_OWNER_GITHUB_ID: '81801445'
         run: node scripts/check-environment.mjs
       - name: Re-fetch and verify all rollback releases and assets
+        id: verify_target
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PAGES_RELEASE_ID: ${{ inputs.pages_release_id }}
@@ -158,14 +160,15 @@ jobs:
       - name: Verify retained target attestations
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_WORKFLOW_SHA: ${{ steps.verify_target.outputs.target_workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify release-assets/build-manifest.json --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/rollback-manifest-attestation.json
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/rollback-bundle-attestation.json
       - name: Create rollback-specific candidate receipt
         id: create_receipt
         env:
@@ -279,14 +282,15 @@ jobs:
       - name: Re-verify retained target attestations
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_WORKFLOW_SHA: ${{ steps.verify_target.outputs.target_workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify release-assets/build-manifest.json --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
+            --signer-digest "$TARGET_WORKFLOW_SHA" --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
       - name: Re-verify production environment policy after owner approval
         env:
           GITHUB_TOKEN: ${{ github.token }}
