@@ -67,10 +67,10 @@ const metadata = {
 await writeFile(process.env.SOURCE_METADATA_PATH || 'source-metadata.json', JSON.stringify(metadata, null, 2) + '\n');
 const out = process.env.GITHUB_OUTPUT;
 await appendFile(out,
-  'workflow_id=' + metadata.source.workflowId + '\\n' +
-  'workflow_path=' + metadata.source.workflowPath + '\\n' +
-  'workflow_ref=' + metadata.source.workflowRef + '\\n' +
-  'workflow_sha=' + metadata.source.workflowSha + '\\n');
+  'workflow_id=' + metadata.source.workflowId + '\n' +
+  'workflow_path=' + metadata.source.workflowPath + '\n' +
+  'workflow_ref=' + metadata.source.workflowRef + '\n' +
+  'workflow_sha=' + metadata.source.workflowSha + '\n');
 for (const [kind, artifact] of Object.entries(metadata.artifacts)) {
   await import('node:fs/promises').then(({ appendFile }) => appendFile(out, kind.toUpperCase() + '_ARTIFACT_ID=' + artifact.id + '\n' + kind.toUpperCase() + '_ARTIFACT_DIGEST=' + artifact.digest + '\n'));
 }
