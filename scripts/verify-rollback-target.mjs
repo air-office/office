@@ -138,6 +138,7 @@ if (priorEvidence['candidate-receipt.json'].sha256 !== authRecord.approval?.cand
     priorApproval.productionEnvironment?.name !== 'production' ||
     priorApproval.candidateReceipt?.artifactId !== authRecord.approval?.candidateReceiptArtifactId ||
     priorApproval.candidateReceipt?.contentSha256 !== authRecord.approval?.candidateReceiptContentSha256 ||
+    priorApproval.candidateReceipt?.createdAt !== authRecord.approval?.candidateReceiptCreatedAt ||
     priorApproval.approvalAuditEvent?.documentId !== authRecord.approval?.auditEvent?.documentId ||
     priorApproval.approvalAuditEvent?.action !== authRecord.approval?.auditEvent?.action ||
     priorApproval.approvalAuditEvent?.repositoryId !== authRecord.approval?.auditEvent?.repositoryId ||
@@ -168,7 +169,7 @@ if (authRecord.approval.auditEvent?.action !== 'workflows.approve_workflow_job' 
     authRecord.approval.auditEvent?.repositoryId !== 1511103258 ||
     authRecord.approval.auditEvent?.workflowRunId !== authRecord.approval.targetWorkflow.runId ||
     authRecord.approval.auditEvent?.actorId !== authRecord.approval.ownerUserId ||
-    authRecord.approval.auditEvent?.timestampEpochMs <= Date.parse(authRecord.approval.candidateReceipt?.createdAt || '') ||
+    authRecord.approval.auditEvent?.timestampEpochMs <= Date.parse(authRecord.approval.candidateReceiptCreatedAt || '') ||
     publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
     Number(publicationRun.repository?.id || publicationRun.repository_id) !== 1511103258 ||
     publicationRun.workflow_id !== authRecord.approval.targetWorkflow.workflowId ||
