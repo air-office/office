@@ -76,12 +76,12 @@ const receipt = {
   pagesRelease: {
     id: release.release.id,
     tag: release.release.tag,
-    manifest: { assetId: pagesAssets.manifest.id, name: pagesAssets.manifest.name, sha256: pagesAssets.manifest.sha256 },
-    bundle: { assetId: pagesAssets.bundle.id, name: pagesAssets.bundle.name, sha256: pagesAssets.bundle.sha256 },
-    manifestAttestation: { assetId: pagesAssets.manifestAttestation.id, name: pagesAssets.manifestAttestation.name, sha256: pagesAssets.manifestAttestation.sha256 },
-    bundleAttestation: { assetId: pagesAssets.bundleAttestation.id, name: pagesAssets.bundleAttestation.name, sha256: pagesAssets.bundleAttestation.sha256 },
-    sourceArchiveAttestationEvidence: { assetId: pagesAssets.sourceArchiveAttestation.id, name: pagesAssets.sourceArchiveAttestation.name, sha256: pagesAssets.sourceArchiveAttestation.sha256 },
-    sourceInventoryAttestationEvidence: { assetId: pagesAssets.sourceInventoryAttestation.id, name: pagesAssets.sourceInventoryAttestation.name, sha256: pagesAssets.sourceInventoryAttestation.sha256 }
+    manifest: { assetId: pagesAssets.manifest.assetId, name: pagesAssets.manifest.name, sha256: pagesAssets.manifest.sha256 },
+    bundle: { assetId: pagesAssets.bundle.assetId, name: pagesAssets.bundle.name, sha256: pagesAssets.bundle.sha256 },
+    manifestAttestation: { assetId: pagesAssets.manifestAttestation.assetId, name: pagesAssets.manifestAttestation.name, sha256: pagesAssets.manifestAttestation.sha256 },
+    bundleAttestation: { assetId: pagesAssets.bundleAttestation.assetId, name: pagesAssets.bundleAttestation.name, sha256: pagesAssets.bundleAttestation.sha256 },
+    sourceArchiveAttestationEvidence: { assetId: pagesAssets.sourceArchiveAttestation.assetId, name: pagesAssets.sourceArchiveAttestation.name, sha256: pagesAssets.sourceArchiveAttestation.sha256 },
+    sourceInventoryAttestationEvidence: { assetId: pagesAssets.sourceInventoryAttestation.assetId, name: pagesAssets.sourceInventoryAttestation.name, sha256: pagesAssets.sourceInventoryAttestation.sha256 }
   },
   rollback: {
     reason: target.reason,
