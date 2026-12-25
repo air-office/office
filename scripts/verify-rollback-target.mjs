@@ -93,6 +93,18 @@ if (verificationRecord.recordReleaseId !== verificationReleaseId || verification
 }
 const evidenceAssets = authRecord.pagesRelease.immutableReleaseEvidence?.assets;
 if (!Array.isArray(evidenceAssets) || evidenceAssets.length !== 6) throw new Error('Authorisation record does not bind the complete six-asset Pages bundle.');
+function assertBoundAsset(item, name) {
+  const matches = evidenceAssets.filter(asset => asset.name === name);
+  if (matches.length !== 1 || item?.assetId !== matches[0].id || item?.name !== name || item?.sha256 !== matches[0].sha256) {
+    throw new Error('Authorisation record asset binding is inconsistent: ' + name);
+  }
+}
+assertBoundAsset(authRecord.pagesRelease.bundle, 'pages-bundle.zip');
+assertBoundAsset(authRecord.pagesRelease.manifest, 'build-manifest.json');
+assertBoundAsset(authRecord.pagesRelease.bundleAttestation, 'bundle-attestation.json');
+assertBoundAsset(authRecord.pagesRelease.manifestAttestation, 'manifest-attestation.json');
+assertBoundAsset(authRecord.source.attestationVerification.archive.stageBVerificationAsset, 'source-archive-attestation-verification.json');
+assertBoundAsset(authRecord.source.attestationVerification.inventory.stageBVerificationAsset, 'source-inventory-attestation-verification.json');
 if (pagesRelease.id !== authRecord.pagesRelease.releaseId || pagesRelease.tag_name !== authRecord.pagesRelease.tag) {
   throw new Error('Pages release identity differs from prior authorisation evidence.');
 }
