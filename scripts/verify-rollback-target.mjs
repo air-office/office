@@ -175,7 +175,10 @@ if (publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
     verificationRecord.targetWorkflow?.runAttempt !== publicationRun.run_attempt ||
     verificationRecord.targetWorkflow?.workflowId !== publicationRun.workflow_id ||
     verificationRecord.targetWorkflow?.workflowPath !== publicationRun.path ||
-    verificationRecord.targetWorkflow?.workflowSha !== publicationRun.head_sha) {
+    verificationRecord.targetWorkflow?.workflowSha !== publicationRun.head_sha ||
+    verificationRecord.targetWorkflow?.event !== 'workflow_dispatch' ||
+    verificationRecord.targetWorkflow?.headBranch !== 'main' ||
+    verificationRecord.targetWorkflow?.headSha !== publicationRun.head_sha) {
   throw new Error('Original publication and verification records do not match the exact successful target workflow run.');
 }
 if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTag !== authorisationRelease.tag ||
