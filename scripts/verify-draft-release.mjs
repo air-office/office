@@ -26,7 +26,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: {
     Accept: options.accept || 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28',
+    'X-GitHub-Api-Version': '2026-03-10',
     ...(options.headers || {})
   }, redirect: 'follow' });
   if (!response.ok) {
