@@ -7,6 +7,7 @@ const verification = JSON.parse(await readFile('deployment-verification.json', '
 const authorisation = JSON.parse(await readFile('authorisation-release.json', 'utf8'));
 const runId = Number(process.env.GITHUB_RUN_ID);
 const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+if (authorisation.immutable !== true || !authorisation.releaseId || !authorisation.assetId || !/^[a-f0-9]{64}$/.test(authorisation.assetSha256 || '')) throw new Error('Immutable release authorisation reference is incomplete.');
 const tag = 'office-pages-deployment-verification-' + runId + '-' + attempt;
 const api = 'https://api.github.com';
 async function request(url, options = {}) {
@@ -57,7 +58,7 @@ const published = await request(api + '/repos/air-office/office/releases/' + dra
   method: 'PATCH', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ draft: false })
 });
-if (published.draft !== false || published.immutable !== true || published.id !== draft.id) {
+if (published.draft !== false || published.immutable !== true || published.id !== draft.id || published.tag_name !== tag || published.target_commitish !== 'main') {
   throw new Error('Deployment verification record did not become immutable. The owner must be alerted.');
 }
 const assets = await request(api + '/repos/air-office/office/releases/' + draft.id + '/assets?per_page=100');
@@ -72,7 +73,8 @@ const response = await fetch(api + '/repos/air-office/office/releases/assets/' +
 if (!response.ok) throw new Error('Cannot re-fetch immutable deployment verification record.');
 const actual = Buffer.from(await response.arrayBuffer());
 const digest = createHash('sha256').update(bytes).digest('hex');
-if (actual.length !== bytes.length || createHash('sha256').update(actual).digest('hex') !== digest) {
+if (asset.state !== 'uploaded' || asset.size !== bytes.length || (asset.digest && asset.digest !== 'sha256:' + digest) ||
+    actual.length !== bytes.length || createHash('sha256').update(actual).digest('hex') !== digest) {
   throw new Error('Published deployment verification record failed digest verification.');
 }
 await writeFile('deployment-verification-release.json', JSON.stringify({
