@@ -79,6 +79,7 @@ if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTa
     authRecord.environmentPolicy?.name !== 'production' ||
     authRecord.environmentPolicy?.id !== authRecord.approval?.environmentId ||
     authRecord.environmentPolicy?.ownerReviewerId !== authRecord.approval?.ownerUserId ||
+    authRecord.environmentPolicy?.reviewerType !== 'User' ||
     authRecord.environmentPolicy?.preventSelfReview !== false ||
     authRecord.environmentPolicy?.deploymentBranchPolicy?.branches?.length !== 1 ||
     authRecord.environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
