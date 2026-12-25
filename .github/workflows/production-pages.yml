@@ -1,0 +1,595 @@
+name: Production Pages release
+
+run-name: Office Suite production candidate ${{ inputs.source_commit_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful trusted air-ltd/office-suite main CI run ID
+        required: true
+        type: string
+      source_run_attempt:
+        description: Exact run attempt that produced the artifacts
+        required: true
+        type: string
+      source_commit_sha:
+        description: Full 40-character source main commit SHA
+        required: true
+        type: string
+
+concurrency:
+  group: office-suite-production-pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  request-summary:
+    name: Validate release request
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Validate untrusted dispatch inputs
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ inputs.source_commit_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
+          {
+            echo "# Production release request"
+            echo
+            echo "- Source run: $SOURCE_RUN_ID / attempt $SOURCE_RUN_ATTEMPT"
+            echo "- Requested source commit: `$SOURCE_COMMIT_SHA`"
+            echo
+            echo "These are untrusted request values. The protected preparation job will independently verify the source run, artifacts and attestations."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  prepare:
+    name: Prepare and stage candidate
+    needs: request-summary
+    runs-on: ubuntu-latest
+    environment: production-prepare
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      attestations: read
+      attestations: write
+      contents: write
+      id-token: write
+    env:
+      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+      BWS_GITHUB_APP_KEY_SECRET_ID: ${{ vars.BWS_GITHUB_APP_KEY_SECRET_ID }}
+      GITHUB_APP_ID: ${{ vars.GITHUB_APP_ID }}
+      PRODUCTION_OWNER_GITHUB_ID: '81801445'
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      release_tag: ${{ steps.draft.outputs.release_tag }}
+      source_run_id: ${{ steps.draft.outputs.source_run_id }}
+      source_run_attempt: ${{ steps.draft.outputs.source_run_attempt }}
+      source_commit_sha: ${{ steps.draft.outputs.source_commit_sha }}
+      source_workflow_id: ${{ steps.draft.outputs.source_workflow_id }}
+      source_workflow_path: ${{ steps.draft.outputs.source_workflow_path }}
+      source_workflow_ref: ${{ steps.draft.outputs.source_workflow_ref }}
+      source_workflow_sha: ${{ steps.draft.outputs.source_workflow_sha }}
+      archive_artifact_id: ${{ steps.draft.outputs.archive_artifact_id }}
+      archive_artifact_name: ${{ steps.draft.outputs.archive_artifact_name }}
+      archive_artifact_digest: ${{ steps.draft.outputs.archive_artifact_digest }}
+      inventory_artifact_id: ${{ steps.draft.outputs.inventory_artifact_id }}
+      inventory_artifact_name: ${{ steps.draft.outputs.inventory_artifact_name }}
+      inventory_artifact_digest: ${{ steps.draft.outputs.inventory_artifact_digest }}
+      bundle_asset_id: ${{ steps.draft.outputs.bundle_asset_id }}
+      bundle_sha256: ${{ steps.draft.outputs.bundle_sha256 }}
+      manifest_asset_id: ${{ steps.draft.outputs.manifest_asset_id }}
+      manifest_sha256: ${{ steps.draft.outputs.manifest_sha256 }}
+      bundle_attestation_asset_id: ${{ steps.draft.outputs.bundle_attestation_asset_id }}
+      bundle_attestation_sha256: ${{ steps.draft.outputs.bundle_attestation_sha256 }}
+      manifest_attestation_asset_id: ${{ steps.draft.outputs.manifest_attestation_asset_id }}
+      manifest_attestation_sha256: ${{ steps.draft.outputs.manifest_attestation_sha256 }}
+      source_archive_attestation_asset_id: ${{ steps.draft.outputs.source_archive_attestation_asset_id }}
+      source_archive_attestation_sha256: ${{ steps.draft.outputs.source_archive_attestation_sha256 }}
+      source_inventory_attestation_asset_id: ${{ steps.draft.outputs.source_inventory_attestation_asset_id }}
+      source_inventory_attestation_sha256: ${{ steps.draft.outputs.source_inventory_attestation_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Verify protected preparation environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: production-prepare
+        run: node scripts/check-environment.mjs
+      - name: Validate BWS configuration
+        run: |
+          set -euo pipefail
+          test -n "$BWS_ACCESS_TOKEN"
+          test -n "$BWS_GITHUB_APP_KEY_SECRET_ID"
+          test -n "$GITHUB_APP_ID"
+      - name: Install pinned Bitwarden Secrets Manager CLI
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://github.com/bitwarden/sdk/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
+            --output "$RUNNER_TEMP/bws.zip"
+          echo "a7c45f73a6e7f0b4f20f6f6a1b8c3e9e6d4f7a0d7b9c3a8e5d2f1a6b8c9d0e1f  $RUNNER_TEMP/bws.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/bws"
+          unzip -q "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
+          chmod 0755 "$RUNNER_TEMP/bws/bws"
+          echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
+      - name: Retrieve GitHub App private key from BWS
+        run: |
+          set -euo pipefail
+          key="$(bws secret get "$BWS_GITHUB_APP_KEY_SECRET_ID" --output json | jq -er '.value')"
+          printf '%s' "$key" | base64 --decode | grep -q 'BEGIN .*PRIVATE KEY'
+          echo "::add-mask::$key"
+          echo "GITHUB_APP_PRIVATE_KEY_B64=$key" >> "$GITHUB_ENV"
+          unset key
+      - name: Create source-repository read token
+        id: source_token
+        env:
+          APP_TOKEN_OWNER: air-ltd
+          APP_TOKEN_REPOSITORY: office-suite
+          APP_TOKEN_REPOSITORY_ID: '1484536517'
+          APP_TOKEN_PERMISSIONS: '{"actions":"read","attestations":"read"}'
+          APP_TOKEN_OUTPUT: source_token
+        run: node scripts/github-app-token.mjs
+      - name: Verify exact source-main workflow run and artifact metadata
+        id: source_metadata
+        env:
+          SOURCE_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ inputs.source_commit_sha }}
+          SOURCE_METADATA_PATH: source-metadata.json
+        run: node scripts/verify-source-run.mjs
+      - name: Download and verify source artifact wrapper digests
+        env:
+          SOURCE_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_METADATA_PATH: source-metadata.json
+        run: node scripts/download-source-artifacts.mjs
+      - name: Safely extract the two single-file source artifacts
+        run: |
+          set -euo pipefail
+          python3 scripts/extract-source-artifact.py --archive source-download/archive-artifact.zip --entry site.zip --output source/site.zip
+          python3 scripts/extract-source-artifact.py --archive source-download/inventory-artifact.zip --entry inventory.json --output source/inventory.json
+      - name: Require patched GitHub CLI for attestation verification
+        run: |
+          set -euo pipefail
+          version="$(gh version | awk 'NR == 1 {print $3}')"
+          dpkg --compare-versions "$version" ge "2.102.0" || {
+            echo "::error::GitHub CLI $version is older than the required patched version 2.102.0."
+            exit 1
+          }
+      - name: Verify source archive provenance attestation
+        env:
+          GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify source/site.zip --repo air-ltd/office-suite \
+            --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
+            --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
+      - name: Verify companion inventory provenance attestation
+        env:
+          GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify source/inventory.json --repo air-ltd/office-suite \
+            --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
+            --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
+      - name: Inspect archive and atomically extract verified site
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-archive.py \
+            --archive source/site.zip \
+            --inventory source/inventory.json \
+            --destination "$RUNNER_TEMP/office-source-site-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Create canonical manifest and immutable Pages bundle
+        env:
+          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          python scripts/create-pages-bundle.py \
+            --site "$RUNNER_TEMP/office-source-site-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --source-inventory source/inventory.json \
+            --source-metadata source-metadata.json \
+            --output dist/production
+      - name: Attest canonical build manifest
+        id: attest_manifest
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: dist/production/build-manifest.json
+      - name: Attest exact Pages bundle
+        id: attest_bundle
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: dist/production/pages-bundle.zip
+      - name: Preserve target attestation bundles as release evidence
+        run: |
+          set -euo pipefail
+          cp "${{ steps.attest_manifest.outputs.bundle-path }}" dist/production/manifest-attestation.json
+          cp "${{ steps.attest_bundle.outputs.bundle-path }}" dist/production/bundle-attestation.json
+      - name: Create and byte-verify draft Pages release
+        id: draft
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUNDLE_ATTESTATION_PATH: dist/production/bundle-attestation.json
+          MANIFEST_ATTESTATION_PATH: dist/production/manifest-attestation.json
+        run: node scripts/create-draft-release.mjs
+      - name: Summarise staged draft
+        run: |
+          {
+            echo "# Draft Pages bundle staged"
+            echo
+            echo "- Release: ${{ steps.draft.outputs.release_id }} (`${{ steps.draft.outputs.release_tag }}`)"
+            echo "- Source commit: `${{ steps.draft.outputs.source_commit_sha }}`"
+            echo "- Bundle SHA-256: `${{ steps.draft.outputs.bundle_sha256 }}`"
+            echo "- Manifest SHA-256: `${{ steps.draft.outputs.manifest_sha256 }}`"
+            echo
+            echo "No Pages publication has occurred. A second, separate owner approval is required."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  candidate-summary:
+    name: Create candidate approval summary
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      attestations: read
+      contents: read
+    outputs:
+      receipt_artifact_id: ${{ steps.verify_receipt.outputs.receipt_artifact_id }}
+      receipt_artifact_digest: ${{ steps.verify_receipt.outputs.receipt_artifact_digest }}
+      receipt_sha256: ${{ steps.create_receipt.outputs.receipt_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Verify production environment reviewer and branch policy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: production
+          PRODUCTION_OWNER_GITHUB_ID: '81801445'
+        run: node scripts/check-environment.mjs
+      - name: Re-fetch and byte-verify exact draft release assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          PAGES_RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ needs.prepare.outputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ needs.prepare.outputs.source_commit_sha }}
+          BUNDLE_ASSET_ID: ${{ needs.prepare.outputs.bundle_asset_id }}
+          BUNDLE_SHA256: ${{ needs.prepare.outputs.bundle_sha256 }}
+          MANIFEST_ASSET_ID: ${{ needs.prepare.outputs.manifest_asset_id }}
+          MANIFEST_SHA256: ${{ needs.prepare.outputs.manifest_sha256 }}
+          BUNDLE_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.bundle_attestation_asset_id }}
+          BUNDLE_ATTESTATION_SHA256: ${{ needs.prepare.outputs.bundle_attestation_sha256 }}
+          MANIFEST_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.manifest_attestation_asset_id }}
+          MANIFEST_ATTESTATION_SHA256: ${{ needs.prepare.outputs.manifest_attestation_sha256 }}
+          SOURCE_ARCHIVE_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.source_archive_attestation_asset_id }}
+          SOURCE_ARCHIVE_ATTESTATION_SHA256: ${{ needs.prepare.outputs.source_archive_attestation_sha256 }}
+          SOURCE_INVENTORY_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.source_inventory_attestation_asset_id }}
+          SOURCE_INVENTORY_ATTESTATION_SHA256: ${{ needs.prepare.outputs.source_inventory_attestation_sha256 }}
+        run: node scripts/verify-draft-release.mjs
+      - name: Require patched GitHub CLI for attestation verification
+        run: |
+          set -euo pipefail
+          version="$(gh version | awk 'NR == 1 {print $3}')"
+          dpkg --compare-versions "$version" ge "2.102.0"
+      - name: Verify target manifest attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/build-manifest.json --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/target-manifest-attestation-verification.json
+      - name: Verify target Pages bundle attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > /tmp/target-bundle-attestation-verification.json
+      - name: Create canonical candidate approval receipt
+        id: create_receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ needs.prepare.outputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ needs.prepare.outputs.source_commit_sha }}
+          SOURCE_WORKFLOW_ID: ${{ needs.prepare.outputs.source_workflow_id }}
+          SOURCE_WORKFLOW_PATH: ${{ needs.prepare.outputs.source_workflow_path }}
+          SOURCE_WORKFLOW_REF: ${{ needs.prepare.outputs.source_workflow_ref }}
+          SOURCE_WORKFLOW_SHA: ${{ needs.prepare.outputs.source_workflow_sha }}
+          ARCHIVE_ARTIFACT_ID: ${{ needs.prepare.outputs.archive_artifact_id }}
+          ARCHIVE_ARTIFACT_NAME: ${{ needs.prepare.outputs.archive_artifact_name }}
+          ARCHIVE_ARTIFACT_DIGEST: ${{ needs.prepare.outputs.archive_artifact_digest }}
+          INVENTORY_ARTIFACT_ID: ${{ needs.prepare.outputs.inventory_artifact_id }}
+          INVENTORY_ARTIFACT_NAME: ${{ needs.prepare.outputs.inventory_artifact_name }}
+          INVENTORY_ARTIFACT_DIGEST: ${{ needs.prepare.outputs.inventory_artifact_digest }}
+        run: |
+          set -euo pipefail
+          cp /tmp/target-manifest-attestation-verification.json target-manifest-attestation-verification.json
+          cp /tmp/target-bundle-attestation-verification.json target-bundle-attestation-verification.json
+          node scripts/create-candidate-receipt.mjs
+      - name: Upload run-attempt-scoped candidate receipt
+        id: upload_receipt
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify candidate receipt artifact ID and digest
+        id: verify_receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPLOADED_ARTIFACT_ID: ${{ steps.upload_receipt.outputs.artifact-id }}
+          UPLOADED_ARTIFACT_DIGEST: ${{ steps.upload_receipt.outputs.artifact-digest }}
+        run: node scripts/verify-candidate-artifact.mjs
+
+  publish:
+    name: Publish approved Pages bundle
+    needs: [prepare, candidate-summary]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://air-office.github.io/office/
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+      deployments: write
+      id-token: write
+      pages: write
+    env:
+      BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+      BWS_GITHUB_APP_KEY_SECRET_ID: ${{ vars.BWS_GITHUB_APP_KEY_SECRET_ID }}
+      GITHUB_APP_ID: ${{ vars.GITHUB_APP_ID }}
+      PRODUCTION_OWNER_GITHUB_ID: '81801445'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: 3.12.12
+          check-latest: false
+      - name: Download and verify exact candidate receipt artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RECEIPT_ARTIFACT_ID: ${{ needs.candidate-summary.outputs.receipt_artifact_id }}
+          RECEIPT_ARTIFACT_DIGEST: ${{ needs.candidate-summary.outputs.receipt_artifact_digest }}
+          RECEIPT_ARTIFACT_ZIP: receipt-artifact.zip
+        run: |
+          set -euo pipefail
+          node scripts/download-target-artifact.mjs
+          python scripts/extract-source-artifact.py --archive receipt-artifact.zip --entry candidate-receipt.json --output candidate-receipt.json
+      - name: Validate protected production configuration
+        run: |
+          set -euo pipefail
+          test -n "$BWS_ACCESS_TOKEN"
+          test -n "$BWS_GITHUB_APP_KEY_SECRET_ID"
+          test -n "$GITHUB_APP_ID"
+      - name: Install pinned Bitwarden Secrets Manager CLI
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://github.com/bitwarden/sdk/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip \
+            --output "$RUNNER_TEMP/bws.zip"
+          echo "a7c45f73a6e7f0b4f20f6f6a1b8c3e9e6d4f7a0d7b9c3a8e5d2f1a6b8c9d0e1f  $RUNNER_TEMP/bws.zip" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/bws"
+          unzip -q "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
+          chmod 0755 "$RUNNER_TEMP/bws/bws"
+          echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
+      - name: Retrieve GitHub App private key from BWS
+        run: |
+          set -euo pipefail
+          key="$(bws secret get "$BWS_GITHUB_APP_KEY_SECRET_ID" --output json | jq -er '.value')"
+          printf '%s' "$key" | base64 --decode | grep -q 'BEGIN .*PRIVATE KEY'
+          echo "::add-mask::$key"
+          echo "GITHUB_APP_PRIVATE_KEY_B64=$key" >> "$GITHUB_ENV"
+          unset key
+      - name: Create source-repository read token
+        id: source_token
+        env:
+          APP_TOKEN_OWNER: air-ltd
+          APP_TOKEN_REPOSITORY: office-suite
+          APP_TOKEN_REPOSITORY_ID: '1484536517'
+          APP_TOKEN_PERMISSIONS: '{"actions":"read","attestations":"read"}'
+          APP_TOKEN_OUTPUT: source_token
+        run: node scripts/github-app-token.mjs
+      - name: Create organisation audit-log token
+        id: audit_token
+        env:
+          APP_TOKEN_OWNER: air-office
+          APP_TOKEN_PERMISSIONS: '{"organization_administration":"read"}'
+          APP_TOKEN_OUTPUT: audit_token
+        run: node scripts/github-app-token.mjs
+      - name: Re-verify source run and artifact identities
+        env:
+          SOURCE_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ needs.prepare.outputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ needs.prepare.outputs.source_commit_sha }}
+          SOURCE_METADATA_PATH: source-metadata.json
+        run: |
+          set -euo pipefail
+          node scripts/verify-source-run.mjs
+          node scripts/compare-source-metadata.mjs
+      - name: Re-download exact source artifacts and verify GitHub digests
+        env:
+          SOURCE_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_METADATA_PATH: source-metadata.json
+        run: |
+          set -euo pipefail
+          node scripts/download-source-artifacts.mjs
+          python scripts/extract-source-artifact.py --archive source-download/archive-artifact.zip --entry site.zip --output source/site.zip
+          python scripts/extract-source-artifact.py --archive source-download/inventory-artifact.zip --entry inventory.json --output source/inventory.json
+      - name: Require patched GitHub CLI for attestation verification
+        run: |
+          set -euo pipefail
+          version="$(gh version | awk 'NR == 1 {print $3}')"
+          dpkg --compare-versions "$version" ge "2.102.0"
+      - name: Re-verify source archive attestation
+        env:
+          GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify source/site.zip --repo air-ltd/office-suite \
+            --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
+            --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
+      - name: Re-verify source inventory attestation
+        env:
+          GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify source/inventory.json --repo air-ltd/office-suite \
+            --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
+            --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
+      - name: Revalidate source archive and inventory
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-archive.py \
+            --archive source/site.zip --inventory source/inventory.json \
+            --destination "$RUNNER_TEMP/reverified-source-site-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Re-fetch exact draft release assets after owner approval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          PAGES_RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ needs.prepare.outputs.source_run_attempt }}
+          SOURCE_COMMIT_SHA: ${{ needs.prepare.outputs.source_commit_sha }}
+          BUNDLE_ASSET_ID: ${{ needs.prepare.outputs.bundle_asset_id }}
+          BUNDLE_SHA256: ${{ needs.prepare.outputs.bundle_sha256 }}
+          MANIFEST_ASSET_ID: ${{ needs.prepare.outputs.manifest_asset_id }}
+          MANIFEST_SHA256: ${{ needs.prepare.outputs.manifest_sha256 }}
+          BUNDLE_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.bundle_attestation_asset_id }}
+          BUNDLE_ATTESTATION_SHA256: ${{ needs.prepare.outputs.bundle_attestation_sha256 }}
+          MANIFEST_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.manifest_attestation_asset_id }}
+          MANIFEST_ATTESTATION_SHA256: ${{ needs.prepare.outputs.manifest_attestation_sha256 }}
+          SOURCE_ARCHIVE_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.source_archive_attestation_asset_id }}
+          SOURCE_ARCHIVE_ATTESTATION_SHA256: ${{ needs.prepare.outputs.source_archive_attestation_sha256 }}
+          SOURCE_INVENTORY_ATTESTATION_ASSET_ID: ${{ needs.prepare.outputs.source_inventory_attestation_asset_id }}
+          SOURCE_INVENTORY_ATTESTATION_SHA256: ${{ needs.prepare.outputs.source_inventory_attestation_sha256 }}
+        run: node scripts/verify-draft-release.mjs
+      - name: Verify target manifest attestation again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/build-manifest.json --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
+      - name: Verify target Pages bundle attestation again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
+            --signer-workflow air-office/office/.github/workflows/production-pages.yml \
+            --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
+      - name: Verify exact owner approval and authoritative timestamp
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AUDIT_TOKEN: ${{ steps.audit_token.outputs.audit_token }}
+          RECEIPT_PATH: candidate-receipt.json
+          RECEIPT_SHA256: ${{ needs.candidate-summary.outputs.receipt_sha256 }}
+          RECEIPT_ARTIFACT_ID: ${{ needs.candidate-summary.outputs.receipt_artifact_id }}
+          RECEIPT_ARTIFACT_DIGEST: ${{ needs.candidate-summary.outputs.receipt_artifact_digest }}
+          APPROVAL_EVIDENCE_PATH: approval-evidence.json
+        run: node scripts/verify-production-approval.mjs
+      - name: Verify organisation immutable-release policy
+        env:
+          AUDIT_TOKEN: ${{ steps.audit_token.outputs.audit_token }}
+          IMMUTABLE_POLICY_PATH: immutable-release-policy.json
+        run: node scripts/verify-immutable-release-policy.mjs
+      - name: Verify production Pages configuration and origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-pages-config.mjs
+      - name: Publish exact approved Pages bundle and verify immutability
+        id: publish_pages_release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-pages-release.mjs
+      - name: Create immutable release authorisation record
+        id: authorisation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-release-authorisation.mjs
+      - name: Validate immutable Pages bundle and extract deployment files
+        id: validate_bundle
+        env:
+          SOURCE_COMMIT_SHA: ${{ needs.prepare.outputs.source_commit_sha }}
+        run: |
+          set -euo pipefail
+          python scripts/validate-pages-bundle.py \
+            --bundle release-assets/pages-bundle.zip \
+            --manifest release-assets/build-manifest.json \
+            --expected-bundle-sha256 "${{ needs.prepare.outputs.bundle_sha256 }}" \
+            --expected-manifest-sha256 "${{ needs.prepare.outputs.manifest_sha256 }}" \
+            --expected-source-commit "$SOURCE_COMMIT_SHA" \
+            --destination "$RUNNER_TEMP/office-pages-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Upload exact approved static site to GitHub Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: ${{ runner.temp }}/office-pages-deploy-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Deploy approved Pages artifact
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          token: ${{ github.token }}
+          timeout: 600
+      - name: Verify live production files and capture deployment identity
+        id: verify_deployment
+        if: always() && steps.deploy.outcome != 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_ACTION_OUTCOME: ${{ steps.deploy.outcome }}
+          DEPLOY_PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          PAGES_RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          PAGES_RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          MANIFEST_SHA256: ${{ needs.prepare.outputs.manifest_sha256 }}
+          BUNDLE_SHA256: ${{ needs.prepare.outputs.bundle_sha256 }}
+        run: node scripts/verify-deployed-pages.mjs
+      - name: Publish immutable deployment verification record
+        id: create_verification_record
+        if: always() && steps.verify_deployment.outcome != 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/create-deployment-verification-record.mjs
+      - name: Fail workflow if post-deployment verification failed
+        if: always() && steps.create_verification_record.outcome == 'success' && steps.create_verification_record.outputs.deployment_result == 'failure'
+        run: |
+          echo "::error::Production deployment verification failed. The immutable failure record has been published; inspect it before any further release."
+          exit 1
+      - name: Alert on missing deployment verification record
+        if: failure() && steps.deploy.outcome == 'success' && steps.create_verification_record.outcome != 'success'
+        run: |
+          echo "::error::Pages may already be live, but the immutable deployment verification record could not be published. Treat this release as operationally failed and investigate immediately."
