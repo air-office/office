@@ -120,7 +120,17 @@ A failure at any gate stops the release. Do not re-run with different source val
 
 Retain every Pages bundle release and both linked audit-record releases indefinitely. There is no automatic release cleanup. A bundle is considered known-good only when its immutable authorisation record verifies and its immutable deployment-verification record reports success.
 
-The rollback workflow and a demonstrated rollback rehearsal are still required before the first production release. Until they are implemented, independently reviewed and tested, **production remains blocked**.
+The rollback workflow is implemented in `.github/workflows/rollback-production.yml`, but it must receive Worf's independent review and pass a demonstrated rehearsal before the first production release. Until then, **production remains blocked**.
+
+### Rollback procedure
+
+1. Identify the exact Pages bundle release ID, its linked release-authorisation record release ID, and its linked deployment-verification record release ID.
+2. Confirm the deployment-verification record reports success and that all three releases are immutable.
+3. In **air-office/office → Actions → Roll back production Pages release → Run workflow**, enter those three release IDs and a clear reason.
+4. Approve the `production-prepare` gate. The workflow re-fetches and verifies the bundle, manifest, attestations and both prior audit records. It refuses bundles without a successful prior deployment-verification record.
+5. Review the rollback candidate summary, including the restored release, source commit, digests, prior records and reason.
+6. Approve the `production` gate. This is a new decision; the original publication approval is not reused.
+7. The workflow deploys the exact retained bundle without rebuilding, verifies the live site, and creates new immutable rollback authorisation and deployment-verification records.
 
 ## 5. Known platform limitation
 
