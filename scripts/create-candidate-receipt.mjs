@@ -94,16 +94,16 @@ const receipt = {
     repositoryId: 1484536517,
     ref: 'refs/heads/main',
     commit: sourceSha,
-    workflowId: sourceMeta.source.workflowId,
-    workflowPath: sourceMeta.source.workflowPath,
-    workflowRef: sourceMeta.source.workflowRef,
-    workflowSha: manifest.source.workflowSha,
+    workflowId: sourceMeta.workflowId,
+    workflowPath: sourceMeta.workflowPath,
+    workflowRef: sourceMeta.workflowRef,
+    workflowSha: sourceMeta.workflowSha,
     runId: sourceRunId,
     runAttempt: sourceAttempt,
     conclusion: 'success',
     artifacts: {
-      archive: sourceMeta.artifacts.archive,
-      inventory: sourceMeta.artifacts.inventory
+      archive: sourceMeta.archive,
+      inventory: sourceMeta.inventory
     }
   },
   pagesRelease: {
