@@ -81,6 +81,8 @@ if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTa
     authRecord.environmentPolicy?.ownerReviewerId !== authRecord.approval?.ownerUserId ||
     authRecord.environmentPolicy?.reviewerType !== 'User' ||
     authRecord.environmentPolicy?.preventSelfReview !== false ||
+    authRecord.environmentPolicy?.deploymentBranchPolicy?.protectedBranches !== false ||
+    authRecord.environmentPolicy?.deploymentBranchPolicy?.customBranchPolicies !== true ||
     authRecord.environmentPolicy?.deploymentBranchPolicy?.branches?.length !== 1 ||
     authRecord.environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
   throw new Error('Prior release-authorisation record does not authorise this exact immutable Pages bundle.');
