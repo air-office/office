@@ -131,7 +131,8 @@ const checkResponse = await fetch(api + '/repos/air-office/office/releases/asset
 if (!checkResponse.ok) throw new Error('Cannot re-fetch published authorisation record asset.');
 const checkBytes = Buffer.from(await checkResponse.arrayBuffer());
 if (createHash('sha256').update(checkBytes).digest('hex') !== recordDigest) throw new Error('Published authorisation record bytes failed digest verification.');
-await (await import('node:fs/promises')).writeFile('authorisation-release.json', JSON.stringify({releaseId: draft.id, tag, assetId: recordAsset.id, assetSha256: recordDigest, immutable: true}, null, 2) + '\\n');\nawait appendFile(process.env.GITHUB_OUTPUT,
+await (await import('node:fs/promises')).writeFile('authorisation-release.json', JSON.stringify({releaseId: draft.id, tag, assetId: recordAsset.id, assetSha256: recordDigest, immutable: true}, null, 2) + '\n');
+await appendFile(process.env.GITHUB_OUTPUT,
   'authorisation_release_id=' + draft.id + '\n' +
   'authorisation_release_tag=' + tag + '\n' +
   'authorisation_asset_id=' + recordAsset.id + '\n' +
