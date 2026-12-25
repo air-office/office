@@ -6,7 +6,7 @@ if (!token) throw new Error('GITHUB_TOKEN is missing.');
 const receipt = JSON.parse(await readFile('candidate-receipt.json', 'utf8'));
 const approval = JSON.parse(await readFile('approval-evidence.json', 'utf8'));
 const environmentPolicy = JSON.parse(await readFile('environment-metadata.json', 'utf8'));
-if (environmentPolicy.name !== 'production' || environmentPolicy.id !== approval.productionEnvironment.id || environmentPolicy.ownerReviewerId !== approval.productionEnvironment.reviewer.id || environmentPolicy.reviewerType !== 'User' || environmentPolicy.preventSelfReview !== false || environmentPolicy.deploymentBranchPolicy?.branches?.length !== 1 || environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
+if (environmentPolicy.name !== 'production' || environmentPolicy.id !== approval.productionEnvironment.id || environmentPolicy.ownerReviewerId !== approval.productionEnvironment.reviewer.id || environmentPolicy.reviewerType !== 'User' || environmentPolicy.preventSelfReview !== false || environmentPolicy.deploymentBranchPolicy?.protectedBranches !== false || environmentPolicy.deploymentBranchPolicy?.customBranchPolicies !== true || environmentPolicy.deploymentBranchPolicy?.branches?.length !== 1 || environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
   throw new Error('Production environment policy evidence differs from the verified owner approval.');
 }
 const releaseVerification = JSON.parse(await readFile('release-verification.json', 'utf8'));
