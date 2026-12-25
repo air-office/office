@@ -110,7 +110,13 @@ for (const expected of evidenceAssets) {
 const manifest = JSON.parse(await readFile(path.join(releaseDir, 'build-manifest.json'), 'utf8'));
 const manifestSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'build-manifest.json'))).digest('hex');
 const bundleSha = createHash('sha256').update(await readFile(path.join(releaseDir, 'pages-bundle.zip'))).digest('hex');
-if (manifestSha !== authRecord.pagesRelease.manifest.sha256 || bundleSha !== authRecord.pagesRelease.bundle.sha256 ||
+if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.repositoryId !== 1484536517 ||
+    manifest.source.ref !== 'refs/heads/main' || manifest.source.event !== 'push' ||
+    manifest.source.conclusion !== 'success' || manifest.source.workflowSha !== manifest.source.commit ||
+    !String(manifest.source.workflowRef || '').endsWith('.github/workflows/ci.yml@refs/heads/main') ||
+    manifest.inspection?.result !== 'passed' || manifest.inspection?.policy !== 'office-pages-zip-v1' ||
+    manifest.inspection?.runtime !== 'CPython 3.12.12' ||
+    manifestSha !== authRecord.pagesRelease.manifest.sha256 || bundleSha !== authRecord.pagesRelease.bundle.sha256 ||
     manifest.source.commit !== authRecord.source.commit ||
     verificationRecord.pagesBundle.manifestSha256 !== manifestSha ||
     verificationRecord.pagesBundle.bundleSha256 !== bundleSha) {
