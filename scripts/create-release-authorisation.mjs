@@ -5,7 +5,7 @@ const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error('GITHUB_TOKEN is missing.');
 const receipt = JSON.parse(await readFile('candidate-receipt.json', 'utf8'));
 const approval = JSON.parse(await readFile('approval-evidence.json', 'utf8'));
-const releaseVerification = JSON.parse(await readFile('release-verification.json', 'utf8'));
+const releaseVerification = JSON.parse(await readFile('release-verification.json', 'utf8'));\nconst manifest = JSON.parse(await readFile('release-assets/build-manifest.json', 'utf8'));
 const immutablePolicy = JSON.parse(await readFile('immutable-release-policy.json', 'utf8'));
 const sourceArchiveAttestation = JSON.parse(await readFile('source-archive-attestation-verification.json', 'utf8'));
 const sourceInventoryAttestation = JSON.parse(await readFile('source-inventory-attestation-verification.json', 'utf8'));
@@ -74,8 +74,8 @@ const record = {
     conclusion: receipt.source.conclusion,
     artifacts: receipt.source.artifacts,
     attestationVerification: {
-      archive: { verified: true, subjectSha256: receipt.pagesRelease.bundle.sha256, evidenceFile: 'source-archive-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-archive-attestation-verification.json')).digest('hex') },
-      inventory: { verified: true, evidenceFile: 'source-inventory-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-inventory-attestation-verification.json')).digest('hex') }
+      archive: { verified: true, subjectSha256: manifest.sourceArtifacts.siteArchive.archiveSha256, evidenceFile: 'source-archive-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-archive-attestation-verification.json')).digest('hex') },
+      inventory: { verified: true, subjectSha256: manifest.sourceArtifacts.companionInventory.inventorySha256, evidenceFile: 'source-inventory-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-inventory-attestation-verification.json')).digest('hex') }
     }
   },
   approval: {
