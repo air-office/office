@@ -1,7 +1,7 @@
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error('GITHUB_TOKEN is missing.');
 const response = await fetch('https://api.github.com/repos/air-office/office/pages', {
-  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' }
+  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' }
 });
 const body = await response.text();
 if (!response.ok) throw new Error('GitHub Pages configuration is unavailable (' + response.status + '): ' + body.slice(0, 1000));
