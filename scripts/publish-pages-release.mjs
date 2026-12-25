@@ -3,6 +3,24 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 
 const token = process.env.GITHUB_TOKEN;
 const receipt = JSON.parse(await readFile('candidate-receipt.json', 'utf8'));
+const staged = JSON.parse(await readFile('release-verification.json', 'utf8'));
+if (staged.release.id !== receipt.pagesRelease.id || staged.release.tag !== receipt.pagesRelease.tag) {
+  throw new Error('Re-fetched staged release identity differs from the candidate approval receipt.');
+}
+const stagedAssets = {
+  bundle: staged.assets.bundle,
+  manifest: staged.assets.manifest,
+  bundleAttestation: staged.assets.bundleAttestation,
+  manifestAttestation: staged.assets.manifestAttestation,
+  sourceArchiveAttestationEvidence: staged.assets.sourceArchiveAttestation,
+  sourceInventoryAttestationEvidence: staged.assets.sourceInventoryAttestation
+};
+for (const [key, item] of Object.entries(stagedAssets)) {
+  const approved = receipt.pagesRelease[key];
+  if (!approved || approved.assetId !== item.id || approved.sha256 !== item.sha256 || approved.name !== item.name) {
+    throw new Error('Staged release asset differs from approved receipt: ' + key);
+  }
+}
 const releaseId = receipt.pagesRelease.id;
 const tag = receipt.pagesRelease.tag;
 if (!token || !Number.isSafeInteger(releaseId) || !tag) throw new Error('Approved Pages release identity is missing.');
