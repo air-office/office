@@ -161,7 +161,12 @@ if (bundleBuildRun.id !== authRecord.targetBuild.runId ||
     bundleBuildRun.conclusion !== 'success') {
   throw new Error('Original bundle build run is not the exact successful trusted production workflow run.');
 }
-if (publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
+if (authRecord.approval.auditEvent?.action !== 'workflows.approve_workflow_job' ||
+    authRecord.approval.auditEvent?.repositoryId !== 1511103258 ||
+    authRecord.approval.auditEvent?.workflowRunId !== authRecord.approval.targetWorkflow.runId ||
+    authRecord.approval.auditEvent?.actorId !== authRecord.approval.ownerUserId ||
+    authRecord.approval.auditEvent?.timestamp <= Date.parse(authRecord.approval.candidateReceipt?.createdAt || '') ||
+    publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
     Number(publicationRun.repository?.id || publicationRun.repository_id) !== 1511103258 ||
     publicationRun.workflow_id !== authRecord.approval.targetWorkflow.workflowId ||
     publicationRun.path !== authRecord.approval.targetWorkflow.workflowPath ||
