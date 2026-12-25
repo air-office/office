@@ -15,7 +15,11 @@ const matches = (data.artifacts || []).filter(a => a.id === artifactId && a.name
 if (matches.length !== 1) throw new Error('Candidate receipt artifact ID/name is not unique and unexpired.');
 const artifact = matches[0];
 const digest = expectedDigest.startsWith('sha256:') ? expectedDigest : 'sha256:' + expectedDigest;
-if (artifact.digest !== digest || !artifact.created_at || Number(artifact.workflow_run?.id) !== Number(process.env.GITHUB_RUN_ID) ||
+const createdAt = Date.parse(artifact.created_at || '');
+const expiresAt = Date.parse(artifact.expires_at || '');
+if (artifact.digest !== digest || !Number.isSafeInteger(artifact.size_in_bytes) || artifact.size_in_bytes < 1 ||
+    artifact.size_in_bytes > 1024 * 1024 || !Number.isFinite(createdAt) || !Number.isFinite(expiresAt) ||
+    expiresAt <= Date.now() || Number(artifact.workflow_run?.id) !== Number(process.env.GITHUB_RUN_ID) ||
     Number(artifact.workflow_run?.repository_id) !== 1511103258 ||
     artifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA || artifact.workflow_run?.head_branch !== 'main') {
   throw new Error('Candidate receipt artifact metadata does not match this exact workflow run and digest.');
