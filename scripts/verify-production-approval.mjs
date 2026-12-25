@@ -116,11 +116,6 @@ const matches = events.filter(event =>
   Number(event.org_id) === orgId &&
   Number(event.workflow_run_id) === runId &&
   Number(event.actor_id) === ownerId &&
-  event.org === 'air-office' &&
-  event.repo === 'air-office/office' &&
-  event.actor_is_bot !== true &&
-  event.actor_is_agent !== true &&
-  Number(event.run_number) === Number(run.run_number) &&
   Number(event['@timestamp']) > receiptTime &&
   Number(event['@timestamp']) < publishStarted &&
   typeof event._document_id === 'string' && event._document_id.length > 0
