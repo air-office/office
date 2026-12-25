@@ -47,6 +47,8 @@ if (!draft.id || draft.draft !== true || draft.tag_name !== tag) throw new Error
 
 const record = {
   schema: 1,
+  operation: receipt.operation || 'release',
+  rollback: receipt.rollback || null,
   recordId: tag,
   recordReleaseId: draft.id,
   recordTag: tag,
@@ -57,6 +59,7 @@ const record = {
     releaseId: receipt.pagesRelease.id,
     tag: receipt.pagesRelease.tag,
     immutable: true,
+    immutableReleaseEvidence: publishedPages,
     manifest: receipt.pagesRelease.manifest,
     bundle: receipt.pagesRelease.bundle,
     manifestAttestation: receipt.pagesRelease.manifestAttestation,
