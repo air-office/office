@@ -140,6 +140,16 @@ if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.rep
     verificationRecord.pagesBundle.bundleSha256 !== bundleSha) {
   throw new Error('Pages bundle, manifest or source commit differs from prior immutable audit records.');
 }
+const archiveEvidence = verifiedAssets.find(asset => asset.name === 'source-archive-attestation-verification.json');
+const inventoryEvidence = verifiedAssets.find(asset => asset.name === 'source-inventory-attestation-verification.json');
+if (authRecord.source.attestationVerification?.archive?.verified !== true ||
+    authRecord.source.attestationVerification?.inventory?.verified !== true ||
+    authRecord.source.attestationVerification.archive.evidenceSha256 !== archiveEvidence?.sha256 ||
+    authRecord.source.attestationVerification.inventory.evidenceSha256 !== inventoryEvidence?.sha256 ||
+    authRecord.source.attestationVerification.archive.subjectSha256 !== manifest.sourceArtifacts.siteArchive.archiveSha256 ||
+    authRecord.source.attestationVerification.inventory.subjectSha256 !== manifest.sourceArtifacts.companionInventory.inventorySha256) {
+  throw new Error('Retained source attestation evidence does not match the original immutable authorisation record.');
+}
 const expectedOrigin = 'https://air-office.github.io/office/';
 const verificationUrls = verificationRecord.verification?.urls;
 if (verificationRecord.publication?.origin !== expectedOrigin ||
