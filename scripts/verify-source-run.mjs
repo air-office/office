@@ -40,11 +40,18 @@ function exactArtifact(kind) {
   const matches = (list.artifacts || []).filter(a => a.name === names[kind] && !a.expired);
   if (matches.length !== 1) throw new Error('Expected exactly one unexpired ' + kind + ' artifact; found ' + matches.length + '.');
   const a = matches[0];
+  const maximumBytes = kind === 'archive' ? 300 * 1024 * 1024 : 10 * 1024 * 1024;
+  const createdAt = Date.parse(a.created_at || '');
+  const expiresAt = Date.parse(a.expires_at || '');
   if (!a.id || !/^sha256:[a-f0-9]{64}$/.test(a.digest || '') ||
+      !Number.isSafeInteger(a.size_in_bytes) || a.size_in_bytes < 1 || a.size_in_bytes > maximumBytes ||
+      !Number.isFinite(createdAt) || createdAt < Date.parse(run.created_at) ||
+      !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
       Number(a.workflow_run?.id) !== Number(runId) ||
       Number(a.workflow_run?.repository_id) !== repoId ||
+      a.workflow_run?.head_branch !== 'main' ||
       a.workflow_run?.head_sha !== commit) {
-    throw new Error('Source artifact metadata is missing or does not match the exact source run: ' + kind);
+    throw new Error('Source artifact metadata, size, expiry or run identity is invalid: ' + kind);
   }
   return { id: a.id, name: a.name, digest: a.digest, size: a.size_in_bytes, createdAt: a.created_at, expiresAt: a.expires_at };
 }
