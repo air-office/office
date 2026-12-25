@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--expected-bundle-sha256", required=True)
     parser.add_argument("--expected-manifest-sha256", required=True)
+    parser.add_argument("--expected-source-commit", required=True)
     parser.add_argument("--destination", required=True)
     args = parser.parse_args()
     bundle = Path(args.bundle)
@@ -38,8 +39,20 @@ def main() -> None:
     if hashlib.sha256(manifest_bytes).hexdigest() != args.expected_manifest_sha256:
         fail("Canonical build manifest digest mismatch.")
     manifest = json.loads(manifest_bytes)
-    if manifest.get("schema") != 1 or manifest.get("inspection", {}).get("result") != "passed":
+    if (manifest.get("schema") != 1 or manifest.get("inspection", {}).get("result") != "passed" or
+            manifest.get("inspection", {}).get("policy") != "office-pages-zip-v1" or
+            manifest.get("inspection", {}).get("runtime") != "CPython 3.12.12"):
         fail("Unsupported or unverified canonical build manifest.")
+    if (manifest.get("source", {}).get("repository") != "air-ltd/office-suite" or
+            manifest.get("source", {}).get("ref") != "refs/heads/main" or
+            manifest.get("source", {}).get("event") != "push" or
+            manifest.get("source", {}).get("conclusion") != "success"):
+        fail("Canonical manifest source is not the trusted successful source-main build.")
+    if manifest.get("source", {}).get("commit") != args.expected_source_commit:
+        fail("Canonical manifest source commit differs from the approved candidate receipt.")
+    if (manifest.get("targetBuild", {}).get("repository") != "air-office/office" or
+            not manifest.get("targetBuild", {}).get("workflowRef", "").endswith(".github/workflows/production-pages.yml@refs/heads/main")):
+        fail("Canonical manifest target workflow identity is invalid.")
     expected_files = manifest.get("files", [])
     if {item.get("path") for item in expected_files} != policy.ALLOWED or len(expected_files) != len(policy.ALLOWED):
         fail("Build manifest file inventory differs from the strict Pages allowlist.")
