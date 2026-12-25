@@ -75,7 +75,13 @@ if (authRecord.recordReleaseId !== authorisationReleaseId || authRecord.recordTa
     authRecord.pagesRelease?.releaseId !== pagesReleaseId || authRecord.pagesRelease?.tag !== pagesRelease.tag ||
     authRecord.pagesRelease?.immutable !== true || authRecord.approval?.decision !== 'approved' ||
     !authRecord.approval?.ownerUserId || !authRecord.approval?.auditEvent?.documentId ||
-    !authRecord.approval?.auditEvent?.timestampUtc || !authRecord.approval?.candidateReceiptArtifactId) {
+    !authRecord.approval?.auditEvent?.timestampUtc || !authRecord.approval?.candidateReceiptArtifactId ||
+    authRecord.environmentPolicy?.name !== 'production' ||
+    authRecord.environmentPolicy?.id !== authRecord.approval?.environmentId ||
+    authRecord.environmentPolicy?.ownerReviewerId !== authRecord.approval?.ownerUserId ||
+    authRecord.environmentPolicy?.preventSelfReview !== false ||
+    authRecord.environmentPolicy?.deploymentBranchPolicy?.branches?.length !== 1 ||
+    authRecord.environmentPolicy.deploymentBranchPolicy.branches[0].name !== 'main') {
   throw new Error('Prior release-authorisation record does not authorise this exact immutable Pages bundle.');
 }
 if (verificationRecord.recordReleaseId !== verificationReleaseId || verificationRecord.recordTag !== verificationRelease.tag ||
