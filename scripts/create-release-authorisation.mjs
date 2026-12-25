@@ -17,6 +17,17 @@ if (publishedPages.id !== receipt.pagesRelease.id || publishedPages.tag !== rece
     releaseVerification.release.id !== publishedPages.id || releaseVerification.release.tag !== publishedPages.tag) {
   throw new Error('Approved Pages bundle release is not confirmed immutable or staged identity changed.');
 }
+const expectedPagesAssets = [
+  receipt.pagesRelease.bundle, receipt.pagesRelease.manifest,
+  receipt.pagesRelease.bundleAttestation, receipt.pagesRelease.manifestAttestation,
+  receipt.pagesRelease.sourceArchiveAttestationEvidence, receipt.pagesRelease.sourceInventoryAttestationEvidence
+];
+if (!Array.isArray(publishedPages.assets) || publishedPages.assets.length !== expectedPagesAssets.length ||
+    expectedPagesAssets.some(expected => publishedPages.assets.filter(actual =>
+      actual.id === expected.assetId && actual.name === expected.name && actual.sha256 === expected.sha256
+    ).length !== 1)) {
+  throw new Error('Immutable Pages release asset inventory differs from the approved candidate receipt.');
+}
 const sourceArchiveAttestation = JSON.parse(await readFile('source-archive-attestation-verification.json', 'utf8'));
 const sourceInventoryAttestation = JSON.parse(await readFile('source-inventory-attestation-verification.json', 'utf8'));
 const targetBundleAttestation = JSON.parse(await readFile('target-bundle-attestation-verification.json', 'utf8'));
