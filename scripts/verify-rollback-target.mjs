@@ -165,6 +165,8 @@ if (publicationRun.id !== authRecord.approval.targetWorkflow.runId ||
     Number(publicationRun.repository?.id || publicationRun.repository_id) !== 1511103258 ||
     publicationRun.workflow_id !== authRecord.approval.targetWorkflow.workflowId ||
     publicationRun.path !== authRecord.approval.targetWorkflow.workflowPath ||
+    authRecord.approval.targetWorkflow.workflowRef !== 'air-office/office/' + publicationRun.path + '@refs/heads/main' ||
+    verificationRecord.targetWorkflow?.workflowRef !== authRecord.approval.targetWorkflow.workflowRef ||
     publicationRun.head_branch !== 'main' || publicationRun.head_sha !== authRecord.approval.targetWorkflow.workflowSha ||
     publicationRun.run_attempt !== authRecord.approval.targetWorkflow.runAttempt ||
     publicationRun.event !== 'workflow_dispatch' || publicationRun.status !== 'completed' ||
