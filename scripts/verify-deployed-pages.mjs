@@ -125,10 +125,10 @@ const record = {
       ref: deployment.ref,
       sha: deployment.sha,
       createdAt: deployment.created_at,
-      statusId: successfulStatus?.id || null,
-      status: successfulStatus?.state || 'not-successful',
-      statusCreatedAt: successfulStatus?.created_at || null,
-      environmentUrl: successfulStatus?.environment_url || null
+      statusId: latestStatus?.id || null,
+      status: latestStatus?.state || 'not-successful',
+      statusCreatedAt: latestStatus?.created_at || null,
+      environmentUrl: latestStatus?.environment_url || null
     } : null
   },
   verification: {
