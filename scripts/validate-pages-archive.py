@@ -242,7 +242,7 @@ def validate_archive_layout(data: bytes, zf: zipfile.ZipFile, infos: list[zipfil
     if cursor != cd_start:
         fail("Unexpected data exists between local entries and central directory.")
 
-def validate_name_set(infos: list[zipfile.ZipInfo]) -> None:
+def validate_name_set(infos: list[zipfile.ZipInfo], allowed: set[str] = ALLOWED) -> None:
     seen: set[str] = set()
     folded: set[str] = set()
     for info in infos:
