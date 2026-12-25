@@ -40,7 +40,13 @@ class ValidatePagesBundleTests(unittest.TestCase):
             "inspection": {"result": "passed", "policy": "office-pages-zip-v1", "runtime": "CPython 3.12.12"},
             "targetBuild": {
                 "repository": "air-office/office",
-                "workflowRef": "air-office/office/.github/workflows/production-pages.yml@refs/heads/main"
+                "repositoryId": 1511103258,
+                "workflowPath": ".github/workflows/production-pages.yml",
+                "workflowRef": "air-office/office/.github/workflows/production-pages.yml@refs/heads/main",
+                "workflowSha": COMMIT,
+                "runId": 123,
+                "runAttempt": 1,
+                "event": "workflow_dispatch"
             },
             "files": files
         }
