@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           key="$(bws secret get "$BWS_GITHUB_APP_KEY_SECRET_ID" --output json | jq -er '.value')"
-          printf '%s' "$key" | base64 --decode | grep -q 'BEGIN .*PRIVATE KEY'
+          printf '%s' "$key" | base64 --decode | grep 'BEGIN .*PRIVATE KEY' > /dev/null
           echo "::add-mask::$key"
           echo "GITHUB_APP_PRIVATE_KEY_B64=$key" >> "$GITHUB_ENV"
           unset key
@@ -410,7 +410,7 @@ jobs:
         run: |
           set -euo pipefail
           key="$(bws secret get "$BWS_GITHUB_APP_KEY_SECRET_ID" --output json | jq -er '.value')"
-          printf '%s' "$key" | base64 --decode | grep -q 'BEGIN .*PRIVATE KEY'
+          printf '%s' "$key" | base64 --decode | grep 'BEGIN .*PRIVATE KEY' > /dev/null
           echo "::add-mask::$key"
           echo "GITHUB_APP_PRIVATE_KEY_B64=$key" >> "$GITHUB_ENV"
           unset key
