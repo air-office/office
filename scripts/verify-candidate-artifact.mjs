@@ -15,13 +15,13 @@ const matches = (data.artifacts || []).filter(a => a.id === artifactId && a.name
 if (matches.length !== 1) throw new Error('Candidate receipt artifact ID/name is not unique and unexpired.');
 const artifact = matches[0];
 const digest = expectedDigest.startsWith('sha256:') ? expectedDigest : 'sha256:' + expectedDigest;
-if (artifact.digest !== digest || Number(artifact.workflow_run?.id) !== Number(process.env.GITHUB_RUN_ID) ||
+if (artifact.digest !== digest || !artifact.created_at || Number(artifact.workflow_run?.id) !== Number(process.env.GITHUB_RUN_ID) ||
     Number(artifact.workflow_run?.repository_id) !== 1511103258 ||
-    artifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA) {
+    artifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA || artifact.workflow_run?.head_branch !== 'main') {
   throw new Error('Candidate receipt artifact metadata does not match this exact workflow run and digest.');
 }
 await appendFile(process.env.GITHUB_OUTPUT,
   'receipt_artifact_id=' + artifact.id + '\n' +
   'receipt_artifact_digest=' + artifact.digest + '\n' +
-  'receipt_artifact_name=' + artifact.name + '\n');
+  'receipt_artifact_name=' + artifact.name + '\n' +\n  'receipt_artifact_created_at=' + artifact.created_at + '\n');
 process.stdout.write('Verified unique candidate receipt artifact ' + artifact.id + ' and digest.\n');
