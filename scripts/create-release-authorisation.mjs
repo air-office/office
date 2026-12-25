@@ -98,8 +98,8 @@ const record = {
     conclusion: receipt.source.conclusion,
     artifacts: receipt.source.artifacts,
     attestationVerification: {
-      archive: { verified: true, subjectSha256: manifest.sourceArtifacts.siteArchive.archiveSha256, stageBVerificationAsset: receipt.pagesRelease.sourceArchiveAttestationEvidence, evidenceFile: 'source-archive-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-archive-attestation-verification.json')).digest('hex') },
-      inventory: { verified: true, subjectSha256: manifest.sourceArtifacts.companionInventory.inventorySha256, stageBVerificationAsset: receipt.pagesRelease.sourceInventoryAttestationEvidence, evidenceFile: 'source-inventory-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-inventory-attestation-verification.json')).digest('hex') }
+      archive: { verified: true, verificationMode: receipt.operation === 'rollback' ? 'retained-prior-authorisation-evidence-rehashed' : 'reverified-during-publication', subjectSha256: manifest.sourceArtifacts.siteArchive.archiveSha256, stageBVerificationAsset: receipt.pagesRelease.sourceArchiveAttestationEvidence, evidenceFile: 'source-archive-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-archive-attestation-verification.json')).digest('hex') },
+      inventory: { verified: true, verificationMode: receipt.operation === 'rollback' ? 'retained-prior-authorisation-evidence-rehashed' : 'reverified-during-publication', subjectSha256: manifest.sourceArtifacts.companionInventory.inventorySha256, stageBVerificationAsset: receipt.pagesRelease.sourceInventoryAttestationEvidence, evidenceFile: 'source-inventory-attestation-verification.json', evidenceSha256: createHash('sha256').update(await readFile('source-inventory-attestation-verification.json')).digest('hex') }
     }
   },
   environmentPolicy,
