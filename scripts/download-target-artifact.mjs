@@ -6,7 +6,7 @@ const artifactId = Number(process.env.RECEIPT_ARTIFACT_ID);
 const expectedDigest = process.env.RECEIPT_ARTIFACT_DIGEST;
 const expectedName = 'candidate-receipt-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT;
 if (!token || !Number.isSafeInteger(artifactId) || !expectedDigest) throw new Error('Receipt artifact download inputs are incomplete.');
-const headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' };
+const headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' };
 const api = 'https://api.github.com/repos/air-office/office/actions/artifacts/' + artifactId;
 const metaResponse = await fetch(api, { headers });
 const metaBody = await metaResponse.text();
