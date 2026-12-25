@@ -17,7 +17,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: {
     Accept: options.accept || 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28',
+    'X-GitHub-Api-Version': '2026-03-10',
     ...(options.headers || {})
   }, redirect: 'follow' });
   const body = await response.text();
@@ -25,7 +25,7 @@ async function request(url, options = {}) {
   return body ? JSON.parse(body) : {};
 }
 const tagCheck = await fetch(api + '/repos/air-office/office/git/ref/tags/' + encodeURIComponent(tag), {
-  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' }
+  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' }
 });
 if (tagCheck.status !== 404) throw new Error('Authorisation record tag already exists or cannot be checked.');
 const draft = await request(api + '/repos/air-office/office/releases', {
@@ -125,7 +125,7 @@ const recordAsset = publishedAssets.find(asset => asset.name === 'release-author
 if (!recordAsset) throw new Error('Authorisation record asset is missing after publication.');
 const recordDigest = createHash('sha256').update(recordBytes).digest('hex');
 const checkResponse = await fetch(api + '/repos/air-office/office/releases/assets/' + recordAsset.id, {
-  headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' },
+  headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
   redirect: 'follow'
 });
 if (!checkResponse.ok) throw new Error('Cannot re-fetch published authorisation record asset.');
