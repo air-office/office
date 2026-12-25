@@ -4,7 +4,7 @@ async function get(path) {
   const response = await fetch('https://api.github.com' + path, { headers: {
     Accept: 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2026-03-10'
   }});
   const body = await response.text();
   if (!response.ok) throw new Error('Immutable-release policy API failed (' + response.status + '): ' + body.slice(0, 1000));
