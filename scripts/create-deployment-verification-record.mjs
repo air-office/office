@@ -13,7 +13,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: {
     Accept: options.accept || 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
-    'X-GitHub-Api-Version': '2022-11-28',
+    'X-GitHub-Api-Version': '2026-03-10',
     ...(options.headers || {})
   }, redirect: 'follow' });
   const body = await response.text();
@@ -21,7 +21,7 @@ async function request(url, options = {}) {
   return body ? JSON.parse(body) : {};
 }
 const tagCheck = await fetch(api + '/repos/air-office/office/git/ref/tags/' + encodeURIComponent(tag), {
-  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' }
+  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' }
 });
 if (tagCheck.status !== 404) throw new Error('Deployment verification tag already exists or cannot be checked.');
 const draft = await request(api + '/repos/air-office/office/releases', {
@@ -66,7 +66,7 @@ if (!Array.isArray(assets) || assets.length !== 1 || assets[0].name !== 'deploym
 }
 const asset = assets[0];
 const response = await fetch(api + '/repos/air-office/office/releases/assets/' + asset.id, {
-  headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' },
+  headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2026-03-10' },
   redirect: 'follow'
 });
 if (!response.ok) throw new Error('Cannot re-fetch immutable deployment verification record.');
