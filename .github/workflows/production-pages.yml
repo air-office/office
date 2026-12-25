@@ -171,19 +171,21 @@ jobs:
       - name: Verify source archive provenance attestation
         env:
           GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_WORKFLOW_SHA: ${{ steps.verify_source.outputs.workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify source/site.zip --repo air-ltd/office-suite \
             --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
-            --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
+            --signer-digest "$SOURCE_WORKFLOW_SHA" --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
       - name: Verify companion inventory provenance attestation
         env:
           GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_WORKFLOW_SHA: ${{ steps.verify_source.outputs.workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify source/inventory.json --repo air-ltd/office-suite \
             --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
-            --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
+            --signer-digest "$SOURCE_WORKFLOW_SHA" --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: 3.12.12
@@ -301,7 +303,7 @@ jobs:
           set -euo pipefail
           gh attestation verify release-assets/build-manifest.json --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/target-manifest-attestation-verification.json
+            --signer-digest "$GITHUB_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/target-manifest-attestation-verification.json
       - name: Verify target Pages bundle attestation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -309,7 +311,7 @@ jobs:
           set -euo pipefail
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > /tmp/target-bundle-attestation-verification.json
+            --signer-digest "$GITHUB_WORKFLOW_SHA" --source-ref refs/heads/main --format json > /tmp/target-bundle-attestation-verification.json
       - name: Create canonical candidate approval receipt
         id: create_receipt
         env:
@@ -460,19 +462,21 @@ jobs:
       - name: Re-verify source archive attestation
         env:
           GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_WORKFLOW_SHA: ${{ needs.prepare.outputs.source_workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify source/site.zip --repo air-ltd/office-suite \
             --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
-            --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
+            --signer-digest "$SOURCE_WORKFLOW_SHA" --source-ref refs/heads/main --format json > source-archive-attestation-verification.json
       - name: Re-verify source inventory attestation
         env:
           GH_TOKEN: ${{ steps.source_token.outputs.source_token }}
+          SOURCE_WORKFLOW_SHA: ${{ needs.prepare.outputs.source_workflow_sha }}
         run: |
           set -euo pipefail
           gh attestation verify source/inventory.json --repo air-ltd/office-suite \
             --signer-workflow air-ltd/office-suite/.github/workflows/ci.yml \
-            --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
+            --signer-digest "$SOURCE_WORKFLOW_SHA" --source-ref refs/heads/main --format json > source-inventory-attestation-verification.json
       - name: Revalidate source archive and inventory
         run: |
           set -euo pipefail
@@ -509,7 +513,7 @@ jobs:
           set -euo pipefail
           gh attestation verify release-assets/build-manifest.json --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
+            --signer-digest "$GITHUB_WORKFLOW_SHA" --source-ref refs/heads/main --format json > target-manifest-attestation-verification.json
       - name: Verify target Pages bundle attestation again
         env:
           GH_TOKEN: ${{ github.token }}
@@ -517,7 +521,7 @@ jobs:
           set -euo pipefail
           gh attestation verify release-assets/pages-bundle.zip --repo air-office/office \
             --signer-workflow air-office/office/.github/workflows/production-pages.yml \
-            --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
+            --signer-digest "$GITHUB_WORKFLOW_SHA" --source-ref refs/heads/main --format json > target-bundle-attestation-verification.json
       - name: Re-verify production environment policy after owner approval
         env:
           GITHUB_TOKEN: ${{ github.token }}
