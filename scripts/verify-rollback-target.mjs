@@ -54,7 +54,19 @@ const [pagesAssets, authorisationAssets, verificationAssets] = await Promise.all
 ]);
 const authAsset = (authorisationAssets || []).filter(asset => asset.name === 'release-authorisation.json');
 const verificationAsset = (verificationAssets || []).filter(asset => asset.name === 'deployment-verification.json');
-if (authAsset.length !== 1 || verificationAsset.length !== 1) throw new Error('Prior audit releases do not contain exactly one canonical record asset.');
+if (authAsset.length !== 1 || verificationAsset.length !== 1 ||
+    (authorisationAssets || []).length !== 8 || (verificationAssets || []).length !== 1) {
+  throw new Error('Prior audit releases do not contain the exact expected immutable evidence asset sets.');
+}
+const expectedAuthNames = [
+  'release-authorisation.json', 'candidate-receipt.json', 'approval-evidence.json',
+  'source-archive-attestation-verification.json', 'source-inventory-attestation-verification.json',
+  'target-bundle-attestation-verification.json', 'target-manifest-attestation-verification.json',
+  'immutable-release-policy.json'
+];
+if (expectedAuthNames.some(name => (authorisationAssets || []).filter(asset => asset.name === name).length !== 1)) {
+  throw new Error('Prior authorisation release has missing or duplicate evidence assets.');
+}
 const authDownloaded = await downloadAsset(authAsset[0], 'prior-release-authorisation.json');
 const verificationDownloaded = await downloadAsset(verificationAsset[0], 'prior-deployment-verification.json');
 const authRecord = JSON.parse(authDownloaded.bytes.toString('utf8'));
