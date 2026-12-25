@@ -53,7 +53,7 @@ if (receiptArtifact.name !== 'candidate-receipt-' + runId + '-' + attempt ||
     Date.parse(receiptArtifact.expires_at || '') <= Date.now() ||
     Number(receiptArtifact.workflow_run?.id) !== runId ||
     Number(receiptArtifact.workflow_run?.repository_id) !== repoId ||
-    receiptArtifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA ||
+    receiptArtifact.workflow_run?.head_sha !== process.env.GITHUB_WORKFLOW_SHA || receiptArtifact.workflow_run?.head_branch !== 'main' ||
     !Number.isFinite(artifactCreatedAt) ||
     artifactCreatedAt !== Date.parse(process.env.RECEIPT_ARTIFACT_CREATED_AT || '')) {
   throw new Error('Candidate receipt artifact metadata or authoritative creation timestamp changed.');
