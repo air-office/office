@@ -179,7 +179,7 @@ const published = await request(api + '/repos/air-office/office/releases/' + dra
   method: 'PATCH', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ draft: false })
 });
-if (published.draft !== false || published.immutable !== true || published.id !== draft.id) {
+if (published.draft !== false || published.immutable !== true || published.id !== draft.id || published.tag_name !== tag || published.target_commitish !== 'main') {
   throw new Error('Authorisation record release did not become immutable; deployment must not proceed.');
 }
 const publishedAssets = await request(api + '/repos/air-office/office/releases/' + draft.id + '/assets?per_page=100');
