@@ -49,7 +49,7 @@ try {
   if (!token) throw new Error('GITHUB_TOKEN is unavailable.');
   if (process.env.DEPLOY_ACTION_OUTCOME !== 'success') failures.push('GitHub Pages deployment action outcome was ' + process.env.DEPLOY_ACTION_OUTCOME + '.');
   const jobs = await apiGet('/repos/air-office/office/actions/runs/' + process.env.GITHUB_RUN_ID + '/jobs?filter=latest&per_page=100');
-  const publishJobs = (jobs.jobs || []).filter(job => job.name === 'Publish approved Pages bundle');
+  const publishJobs = (jobs.jobs || []).filter(job => job.name === (process.env.PUBLISH_JOB_NAME || 'Publish approved Pages bundle'));
   if (publishJobs.length !== 1 || !publishJobs[0].started_at) throw new Error('Cannot identify exact publication job start time.');
   jobStartedAt = publishJobs[0].started_at;
   const jobStartMs = Date.parse(jobStartedAt);
