@@ -131,6 +131,23 @@ const bundleSha = createHash('sha256').update(await readFile(path.join(releaseDi
 if (manifest.source.repository !== 'air-ltd/office-suite' || manifest.source.repositoryId !== 1484536517 ||
     manifest.source.ref !== 'refs/heads/main' || manifest.source.event !== 'push' ||
     manifest.source.conclusion !== 'success' || manifest.source.workflowSha !== manifest.source.commit ||
+    authRecord.source.repository !== manifest.source.repository ||
+    authRecord.source.repositoryId !== manifest.source.repositoryId ||
+    authRecord.source.ref !== manifest.source.ref ||
+    authRecord.source.commit !== manifest.source.commit ||
+    authRecord.source.workflowId !== manifest.source.workflowId ||
+    authRecord.source.workflowPath !== manifest.source.workflowPath ||
+    authRecord.source.workflowRef !== manifest.source.workflowRef ||
+    authRecord.source.workflowSha !== manifest.source.workflowSha ||
+    authRecord.source.runId !== manifest.source.runId ||
+    authRecord.source.runAttempt !== manifest.source.runAttempt ||
+    authRecord.source.conclusion !== manifest.source.conclusion ||
+    authRecord.source.artifacts.archive.id !== manifest.sourceArtifacts.siteArchive.artifactId ||
+    authRecord.source.artifacts.archive.name !== manifest.sourceArtifacts.siteArchive.artifactName ||
+    authRecord.source.artifacts.archive.digest !== manifest.sourceArtifacts.siteArchive.artifactDigest ||
+    authRecord.source.artifacts.inventory.id !== manifest.sourceArtifacts.companionInventory.artifactId ||
+    authRecord.source.artifacts.inventory.name !== manifest.sourceArtifacts.companionInventory.artifactName ||
+    authRecord.source.artifacts.inventory.digest !== manifest.sourceArtifacts.companionInventory.artifactDigest ||
     !String(manifest.source.workflowRef || '').endsWith('.github/workflows/ci.yml@refs/heads/main') ||
     manifest.inspection?.result !== 'passed' || manifest.inspection?.policy !== 'office-pages-zip-v1' ||
     manifest.inspection?.runtime !== 'CPython 3.12.12' ||
