@@ -4,8 +4,8 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 const token = process.env.GITHUB_TOKEN;
 const baseUrl = 'https://air-office.github.io/office/';
 const manifest = JSON.parse(await readFile('release-assets/build-manifest.json', 'utf8'));
+const receipt = JSON.parse(await readFile('candidate-receipt.json', 'utf8'));
 const authorisation = JSON.parse(await readFile('authorisation-release.json', 'utf8'));
-const started = new Date();
 const failures = [];
 const checked = [];
 let deployment = null;
@@ -47,6 +47,11 @@ async function fetchFile(url, expected) {
 
 try {
   if (!token) throw new Error('GITHUB_TOKEN is unavailable.');
+  if (receipt.pagesRelease?.id !== Number(process.env.PAGES_RELEASE_ID) || receipt.pagesRelease?.tag !== process.env.PAGES_RELEASE_TAG ||
+      receipt.source?.commit !== manifest.source.commit || receipt.pagesRelease?.manifest?.sha256 !== process.env.MANIFEST_SHA256 ||
+      receipt.pagesRelease?.bundle?.sha256 !== process.env.BUNDLE_SHA256 || authorisation.immutable !== true) {
+    failures.push('Deployment receipt, authorisation or approved Pages bundle identity does not match the deployment inputs.');
+  }
   if (process.env.DEPLOY_ACTION_OUTCOME !== 'success') failures.push('GitHub Pages deployment action outcome was ' + process.env.DEPLOY_ACTION_OUTCOME + '.');
   const jobs = await apiGet('/repos/air-office/office/actions/runs/' + process.env.GITHUB_RUN_ID + '/jobs?filter=latest&per_page=100');
   const publishJobs = (jobs.jobs || []).filter(job => job.name === (process.env.PUBLISH_JOB_NAME || 'Publish approved Pages bundle'));
@@ -92,6 +97,8 @@ try {
 
 const record = {
   schema: 1,
+  operation: receipt.operation || 'release',
+  rollback: receipt.rollback || null,
   recordId: 'office-pages-deployment-verification-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT,
   createdAt: new Date().toISOString(),
   authorisationRecord: {
@@ -126,8 +133,9 @@ const record = {
       sha: deployment.sha,
       createdAt: deployment.created_at,
       statusId: latestStatus?.id || null,
-      status: latestStatus?.state || 'not-successful',
+      status: latestStatus?.state || 'not-available',
       statusCreatedAt: latestStatus?.created_at || null,
+      publicationTimestamp: latestStatus?.created_at || deployment?.created_at || null,
       environmentUrl: latestStatus?.environment_url || null
     } : null
   },
