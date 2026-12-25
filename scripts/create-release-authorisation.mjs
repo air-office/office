@@ -128,6 +128,20 @@ const evidenceFiles = [
   { name: 'target-manifest-attestation-verification.json', bytes: await readFile('target-manifest-attestation-verification.json'), type: 'application/json' },
   { name: 'immutable-release-policy.json', bytes: await readFile('immutable-release-policy.json'), type: 'application/json' }
 ];
+const evidenceLimits = {
+  'candidate-receipt.json': 1 * 1024 * 1024,
+  'approval-evidence.json': 5 * 1024 * 1024,
+  'source-archive-attestation-verification.json': 20 * 1024 * 1024,
+  'source-inventory-attestation-verification.json': 20 * 1024 * 1024,
+  'target-bundle-attestation-verification.json': 20 * 1024 * 1024,
+  'target-manifest-attestation-verification.json': 20 * 1024 * 1024,
+  'immutable-release-policy.json': 1 * 1024 * 1024
+};
+for (const asset of evidenceFiles) {
+  if (!evidenceLimits[asset.name] || asset.bytes.length < 1 || asset.bytes.length > evidenceLimits[asset.name]) {
+    throw new Error('Authorisation evidence asset exceeds its size policy: ' + asset.name);
+  }
+}
 const candidateReceiptSha256 = createHash('sha256').update(evidenceFiles[0].bytes).digest('hex');
 const approvalEvidenceSha256 = createHash('sha256').update(evidenceFiles[1].bytes).digest('hex');
 const immutablePolicySha256 = createHash('sha256').update(evidenceFiles[6].bytes).digest('hex');
@@ -165,6 +179,7 @@ for (const asset of evidenceFiles) {
 record.evidenceAssets = evidenceAssetRecords;
 
 const recordBytes = Buffer.from(JSON.stringify(record, null, 2) + '\n');
+if (recordBytes.length < 1 || recordBytes.length > 10 * 1024 * 1024) throw new Error('Release authorisation record exceeds its size policy.');
 const recordDigest = createHash('sha256').update(recordBytes).digest('hex');
 const recordUpload = await request(uploadBase + '?name=release-authorisation.json', {
   method: 'POST',
